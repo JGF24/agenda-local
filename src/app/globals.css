@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+/* Colores y tipografías del panel de Agenda Local. Se usan como bg-fondo, text-marca, font-titulo... La web pública de cada negocio usa sus propios colores (ver src/app/n). */
+@theme inline {
+  --color-fondo: #0d0d0f;
+  --color-panel: #17171b;
+  --color-panel-2: #1f1f25;
+  --color-borde: #2c2c34;
+  --color-texto: #f3f1ec;
+  --color-suave: #a4a4ad;
+  --color-marca: #7c6cf2;
+  --color-marca-osc: #6655e0;
+  --color-bien: #34d399;
+  --color-aviso: #fbbf24;
+  --color-mal: #f87171;
+  /* Gráficos: dos series que se distinguen también con daltonismo, y la línea base del eje. */
+  --color-serie-1: #338ced;
+  --color-serie-2: #e76624;
+  --color-eje: #4a4a55;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-titulo: var(--font-titulo), var(--font-geist-sans), sans-serif;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-marca);
+  outline-offset: 2px;
+}

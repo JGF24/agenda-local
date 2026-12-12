@@ -1,0 +1,121 @@
+// Tipos de los datos de Agenda Local. Siguen las tablas de supabase/migrations.
+
+export const ROLES = ["duenio", "empleado", "cliente"] as const;
+/** Papel de una persona dentro de un negocio. */
+export type Rol = (typeof ROLES)[number];
+
+export const SECTORES = ["peluqueria", "fisioterapia", "restaurante", "gimnasio", "otro"] as const;
+export type Sector = (typeof SECTORES)[number];
+
+/** cita: con un profesional · clase: plazas con aforo · mesa: comensales en una franja */
+export type TipoReserva = "cita" | "clase" | "mesa";
+
+export type TipoRecurso = "profesional" | "sala" | "mesa";
+
+export type Perfil = {
+  id: string;
+  nombre: string;
+  email: string;
+  telefono: string;
+  /** Cuenta de demostración: solo ve datos inventados y no puede cambiar los suyos. */
+  demo: boolean;
+};
+
+/** Colores y tipografía de la web pública de un negocio. */
+export type Tema = {
+  primario: string;
+  acento: string;
+  fondo: string;
+  superficie: string;
+  texto: string;
+  suave: string;
+  borde: string;
+  textoSobrePrimario: string;
+  fuenteTitulos: "serif" | "fraunces" | "display";
+};
+
+/** Textos de la web pública de un negocio (columna «contenido»). Todo es opcional. */
+export type Contenido = {
+  hero?: { etiqueta: string; titulo: string; subtitulo: string; cta: string; destacados: string[] };
+  sobre?: { titulo: string; texto: string[]; datos: { valor: string; etiqueta: string }[] };
+  opiniones?: { autor: string; texto: string; estrellas: number }[];
+  faq?: { pregunta: string; respuesta: string }[];
+  reserva?: { titulo: string; texto: string };
+  textosServicios?: { titulo: string; subtitulo: string; nota: string };
+};
+
+export type Negocio = {
+  id: string;
+  slug: string;
+  nombre: string;
+  sector: Sector;
+  ciudad: string;
+  direccion: string;
+  telefono: string;
+  email: string;
+  descripcion: string;
+  zona_horaria: string;
+  tema: Partial<Tema>;
+  contenido: Contenido;
+  publicado: boolean;
+  demo: boolean;
+};
+
+/** Lo que sale en el directorio de la portada. */
+export type NegocioResumen = Pick<Negocio, "id" | "slug" | "nombre" | "sector" | "ciudad" | "descripcion" | "tema">;
+
+export type Servicio = {
+  id: number;
+  categoria: string;
+  nombre: string;
+  descripcion: string;
+  precio: number | null;
+  precio_texto: string;
+  duracion_min: number | null;
+  reservable: boolean;
+  tipo: TipoReserva;
+  aforo: number;
+  orden: number;
+};
+
+export type Recurso = {
+  id: number;
+  tipo: TipoRecurso;
+  nombre: string;
+  descripcion: string;
+  capacidad: number;
+  orden: number;
+};
+
+/** Un tramo de apertura. dia_semana: 1 = lunes ... 7 = domingo. Horas «HH:MM:SS». */
+export type Tramo = { dia_semana: number; abre: string; cierra: string };
+
+/** Todo lo que necesita la web pública de un negocio. */
+export type FichaNegocio = Negocio & { servicios: Servicio[]; recursos: Recurso[]; horario: Tramo[] };
+
+/** Un negocio del que el usuario es miembro, con su papel. */
+export type MiNegocio = Pick<Negocio, "id" | "slug" | "nombre" | "sector" | "publicado" | "demo"> & { rol: Rol };
+
+export const NOMBRE_ROL: Record<Rol, string> = {
+  duenio: "Dueño",
+  empleado: "Equipo",
+  cliente: "Cliente",
+};
+
+export const NOMBRE_SECTOR: Record<Sector, string> = {
+  peluqueria: "Peluquería",
+  fisioterapia: "Fisioterapia",
+  restaurante: "Restaurante",
+  gimnasio: "Gimnasio",
+  otro: "Otro",
+};
+
+export const DIAS_SEMANA = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] as const;
+
+/** Estado que devuelven las acciones de los formularios. */
+export type EstadoFormulario = {
+  ok?: boolean;
+  mensaje?: string;
+  errores?: Record<string, string>;
+  valores?: Record<string, string>;
+};

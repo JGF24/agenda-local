@@ -1,0 +1,143 @@
+# Agenda Local
+
+> **English:** A multi-business platform for local businesses (hair salons, clinics, restaurants, gyms): each business gets its own themed public website, online bookings, payments, a staff panel and an AI assistant. Built with Next.js 16, TypeScript, Supabase (row-level security for tenant isolation) and Stripe, deployed on Cloudflare. The demo uses four fictional businesses. Work in progress; the rest of this README is in Spanish.
+
+Una sola aplicación para muchos negocios locales. Cada negocio tiene su **web propia** con sus colores, su catálogo y su horario, y (según se vayan terminando los módulos) **reservas online**, **cobros**, **panel del negocio** y **asistente con IA**.
+
+Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de «la app de un gimnasio» a «la plataforma que monto para tu negocio».
+
+## Estado
+
+| Módulo | Estado |
+|---|---|
+| Base multi-negocio: cuentas, negocios, papeles (dueño, equipo, cliente) y seguridad por filas | ✅ Hecho |
+| Web pública de cada negocio (`/n/<negocio>`) con su tema, catálogo, equipo, horario y «abierto ahora» | ✅ Hecho |
+| Panel: mis negocios, crear un negocio, resumen | ✅ Primera versión |
+| Reservas: citas con profesional, plazas en clases y mesas por franja, sin pasarse del aforo | ⏳ Siguiente |
+| Panel del negocio: agenda del día, clientes, catálogo, horario y equipo editables, estadísticas | ⏳ |
+| Cobros con Stripe (modo prueba) | ⏳ |
+| Asistente con IA en la web de cada negocio (y WhatsApp con el simulador) | ⏳ |
+| Demo pública sin registro (entrar como dueño o como cliente) | ⏳ |
+
+## Negocios de la demo
+
+Todos son ficticios y salen de [webs-negocio](https://github.com/JGF24/webs-negocio) y de Forja Gestión:
+
+| Negocio | Sector | Cómo reserva |
+|---|---|---|
+| Lúa Estudio | Peluquería | Cita con un profesional (Uxía, Brais o Noa) |
+| FisioMar | Fisioterapia | Cita con un fisioterapeuta |
+| Casa Breogán | Restaurante | Mesa por franja (comedor, terraza o reservado) |
+| Forja Gym | Gimnasio | Plaza en una clase con aforo |
+
+## Cómo está hecho
+
+**Multi-negocio en una sola base de datos.** Cada fila de un negocio lleva su `negocio_id` y las reglas de seguridad por filas (RLS) de PostgreSQL deciden quién la ve:
+
+- el público ve lo de los negocios **publicados** (su web),
+- cada persona ve los negocios de los que es **miembro**, con un papel en cada uno (`duenio`, `empleado`, `cliente`): la misma persona puede ser dueña de uno y clienta de otro,
+- solo el **dueño** cambia el catálogo, el horario y el equipo,
+- el equipo de un negocio ve los datos de sus clientes, y de nadie más.
+
+Aunque alguien se salte la web y llame a la base de datos directamente, no puede leer ni tocar datos de otro negocio. Se comprueba con las pruebas de `supabase/pruebas/rls.sql`.
+
+**Un solo motor de reservas para tres formas de reservar** (`tipo_reserva`): `cita` (una persona con un profesional), `clase` (plazas en una sesión con aforo) y `mesa` (comensales en una franja). Lo que se reserva junto al servicio es un **recurso**: un profesional, una sala o una mesa.
+
+| Archivo o carpeta | Para qué sirve |
+|---|---|
+| `supabase/migrations/` | Tablas, papeles, funciones y reglas de seguridad. La segunda migración carga los negocios de la demo. |
+| `supabase/pruebas/` | Pruebas de la base de datos (reglas de seguridad y funciones) y lo mínimo de Supabase para ejecutarlas en un PostgreSQL normal. |
+| `src/proxy.ts` | Se ejecuta antes de cada página: renueva la sesión y hace las redirecciones rápidas. |
+| `src/lib/auth.ts` | Quién ha iniciado sesión, sus negocios y su papel en cada uno (`exigirUsuario`, `misNegocios`, `exigirPapel`). |
+| `src/lib/datos.ts` | Consultas públicas: el directorio y la ficha de cada negocio. |
+| `src/lib/formato.ts` | Precios, duraciones y «abierto ahora» en la zona horaria del negocio. |
+| `src/lib/validacion.ts` | Qué datos se aceptan en cada formulario (Zod). |
+| `src/app/n/[slug]/` | La web pública de cada negocio, pintada con su tema (variables CSS `--n-*`). |
+| `src/app/panel/` | El área privada: mis negocios, crear un negocio y el resumen de cada uno. |
+| `src/app/acciones/` | Lo que pasa al enviar un formulario (entrar, registrarse, crear un negocio). |
+| `src/components/` | Piezas de la interfaz: formularios, tarjetas y etiquetas. |
+| `tests/` | Pruebas de la validación y del formato (vitest). |
+| `herramientas/probar-base.sh` | Aplica las migraciones en un PostgreSQL local vacío y ejecuta las pruebas de la base de datos. |
+| `herramientas/publicar-cloudflare.mjs` | Compila y publica la web en Cloudflare sin meter las claves en el paquete. |
+
+Tecnologías: Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, Supabase (PostgreSQL y autenticación) y Zod. Stripe y la API de Claude llegan con sus módulos.
+
+## Ponerlo en marcha
+
+1. Crea un proyecto nuevo en [supabase.com](https://supabase.com) (gratis).
+2. Aplica las migraciones de `supabase/migrations/` (con `npx supabase db push`, o pegándolas en orden en el SQL Editor).
+3. Copia `.env.example` como `.env.local` y rellena la dirección del proyecto y la clave pública.
+4. Instala y arranca:
+
+```bash
+npm install
+npm run dev
+```
+
+5. Abre http://localhost:3000: verás los cuatro negocios de la demo. Regístrate y crea tu propio negocio desde el panel.
+
+## Comprobaciones
+
+```bash
+npm test                    # pruebas de validación y formato
+npm run typecheck           # tipos de TypeScript (antes: npx next typegen)
+npm run lint                # revisor de código
+npm run build               # compilación de producción
+herramientas/probar-base.sh # migraciones y reglas de seguridad, en un PostgreSQL local
+```
+
+`probar-base.sh` no toca Supabase: crea una base de datos vacía en tu PostgreSQL local (15 o más), aplica las migraciones encima de un «Supabase de mentira» (`supabase/pruebas/stub-supabase.sql`: los roles `anon` y `authenticated`, `auth.users` y `auth.uid()`) y ejecuta las pruebas. Imita también que Supabase da todos los permisos de las tablas nuevas a `anon` y `authenticated`, para que se note si una migración se olvida de quitarlos.
+
+## Publicación
+
+- **Código:** este repositorio.
+- **Web:** Cloudflare Workers, con el adaptador OpenNext (`@opennextjs/cloudflare`). La configuración está en `wrangler.jsonc` y `open-next.config.ts`. Entra en el plan gratuito.
+
+```bash
+npx wrangler login                       # una sola vez
+node herramientas/publicar-cloudflare.mjs
+```
+
+### Las claves no viajan dentro del código
+
+El adaptador de Cloudflare mete en el paquete todo lo que encuentra en los archivos `.env`. Si se compilara con `.env.local` a la vista, las claves secretas irían dentro del código publicado. Por eso `publicar-cloudflare.mjs` aparta `.env.local` mientras compila, deja solo los valores públicos y, antes de subir nada, comprueba que en el paquete no se ha colado el nombre de ninguna clave. Las claves secretas se mandan después como «secretos» de Cloudflare, que se guardan cifrados.
+
+### Lo que hay que saber de Cloudflare con Next.js
+
+- Al compilar salen dos avisos: el filtro de sesión (`proxy.ts`) y los «Cache Components» tienen soporte experimental en Cloudflare. En Forja Gestión, con la misma configuración, funcionaron en producción.
+- El adaptador avisa de que en Windows no garantiza el resultado. Aquí compila y funciona; si un día falla, la alternativa es compilar desde WSL.
+- Antes de subir a una versión nueva de Next.js, conviene mirar que el adaptador ya la admite.
+- La otra opción habitual es Vercel, que es quien hace Next.js y lo soporta todo sin adaptador. No se usó porque en noviembre de 2026 las cuentas nuevas no podían crear el plan gratuito.
+- La caché de Cloudflare es de solo lectura. Por eso la web de cada negocio se lee de la base de datos en cada visita, sin `"use cache"` con caducidad: una entrada que caduca intenta reescribirse y la petición se queda colgada (lo que pasó en Forja con la portada).
+
+
+## Equipo de agentes de Claude Code
+
+El proyecto trae un equipo de cuatro agentes en `.claude/agents/` (el mismo de Forja Gestión, adaptado a una plataforma multi-negocio). El revisor mira lo primero que ningún negocio pueda ver o tocar datos de otro.
+
+| Agente | Qué hace | Puede | Modelo |
+|---|---|---|---|
+| `orquestador` | Jefe de equipo: planifica, reparte y comprueba. No escribe código. | Leer y buscar; llamar a Explore, implementador, tester y revisor | Opus |
+| `implementador` | Hace el cambio de código que se le encarga, y nada más. | Todo (leer, editar, ejecutar) | Sonnet |
+| `tester` | Escribe y ejecuta pruebas. Si el fallo está en la app, lo explica en vez de arreglarlo. | Escribir solo en `tests/`, `supabase/pruebas/` y `herramientas/probar-*.mjs` | Sonnet |
+| `revisor` | Revisa con contexto limpio y responde `APTO` o `NO APTO`. | Solo leer y buscar | Opus |
+
+Cada agente empieza con el contexto vacío: solo sabe lo que le pasa quien lo llama, y al terminar devuelve un resumen. Así la conversación principal no se llena y el revisor no se deja llevar por lo que pensó el implementador.
+
+**Cómo se usa:**
+
+- Un agente suelto, desde cualquier sesión de Claude Code: escribe `@` y elígelo (por ejemplo, `@revisor revisa src/lib/datos.ts`), o pídelo con palabras («pásale el revisor»).
+- El equipo entero, desde una terminal en esta carpeta: `claude --agent orquestador`. A partir de ahí solo hablas con el orquestador y él llama a los demás en orden (implementador → tester → revisor), con dos vueltas de corrección como mucho.
+
+**Lo que no depende de las instrucciones:**
+
+- `.claude/hooks/solo-pruebas.mjs` bloquea al tester si intenta escribir fuera de sus carpetas, aunque se le olvide la regla.
+- `.claude/hooks/solo-comandos-de-prueba.mjs` hace lo mismo con Bash: el tester solo puede ejecutar los comandos de `comandos-tester.json` (pruebas, `herramientas/probar-base.sh`, `node herramientas/probar-*.mjs`, git de consulta) y no puede redirigir a archivos, usar `$(...)` ni heredoc. Se prueba a mano con `echo {"tool_input":{"file_path":"src/lib/datos.ts"}} | node .claude/hooks/solo-pruebas.mjs` (sale con el código 2).
+- `.claude/settings.json` prohíbe a cualquier agente leer o cambiar `.env.local` y hacer `git push`, y obliga a preguntar antes de aplicar migraciones a Supabase, publicar o tocar Stripe.
+
+Las prohibiciones se aplican siempre. El hook del tester y los comandos que se dejan sin preguntar (`npm test`, `git diff`…) solo funcionan cuando Claude Code confía en la carpeta: la primera vez que abras `claude` aquí, acepta el aviso de confianza.
+
+
+## Nota sobre Next.js 16
+
+Esta versión cambia cosas respecto a las anteriores (por ejemplo, `middleware.ts` ahora es `proxy.ts`, y las páginas que leen la sesión o los parámetros van dentro de `<Suspense>`). Antes de tocar algo que no conozcas, mira la guía en `node_modules/next/dist/docs/`.
