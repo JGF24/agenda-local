@@ -102,7 +102,7 @@ export default async function Equipo({ params, searchParams }: PageProps<"/panel
 }
 
 function FichaRecurso({ slug, recurso: r, citas }: { slug: string; recurso: RecursoPanel; citas: ServicioPanel[] }) {
-  const resumen = [NOMBRE_TIPO_RECURSO[r.tipo], r.descripcion, r.tipo === "profesional" && r.servicios.length ? `${r.servicios.length} servicios` : ""]
+  const resumen = [NOMBRE_TIPO_RECURSO[r.tipo], r.descripcion, r.tipo === "profesional" && r.servicios.length ? `${r.servicios.length} ${r.servicios.length === 1 ? "servicio" : "servicios"}` : ""]
     .filter(Boolean)
     .join(" · ");
   return (
