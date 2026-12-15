@@ -14,7 +14,8 @@ Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de
 | Web pública de cada negocio (`/n/<negocio>`) con su tema, catálogo, equipo, horario y «abierto ahora» | ✅ Hecho |
 | Panel: mis negocios, crear un negocio, resumen, mis reservas y agenda del día | ✅ Primera versión |
 | Reservas: citas con un profesional y plazas en clases, sin solapes ni pasarse del aforo | ✅ Hecho |
-| Panel del negocio: clientes, catálogo, horario y equipo editables, estadísticas | ⏳ Siguiente |
+| Panel del negocio: servicios, horario de apertura y de clases, equipo, acceso al panel y datos de la web, editables por el dueño | ✅ Hecho |
+| Panel del negocio: clientes y estadísticas | ⏳ Siguiente |
 | Reservar a la vez un profesional y un puesto (mecánico + elevador) | ⏳ |
 | Cobros con Stripe (modo prueba) | ⏳ |
 | Asistente con IA en la web de cada negocio (y WhatsApp con el simulador) | ⏳ |
@@ -49,6 +50,8 @@ Aunque alguien se salte la web y llame a la base de datos directamente, no puede
 
 Solo se reserva y se cancela con funciones de la base de datos (`reservar_cita`, `reservar_plaza`, `cancelar_reserva`), que devuelven un código (`ok`, `ocupado`, `completa`…) y comprueban todas las reglas: horario, futuro, servicio reservable, una plaza por persona y como mucho 5 reservas pendientes por persona en cada negocio. Cada cliente ve sus reservas; el equipo, las de su negocio.
 
+El dueño gestiona su negocio desde el panel (servicios, horario, equipo y datos). Lo que tiene reservas no se borra, se desactiva, para no perder el historial. Al equipo se añade a alguien que ya tiene cuenta, por su email (`anadir_empleado`), y al cambiar el horario de clases `rehacer_sesiones` pone al día las próximas sesiones sin tocar las que ya tienen reservas.
+
 | Archivo o carpeta | Para qué sirve |
 |---|---|
 | `supabase/migrations/` | Tablas, papeles, funciones y reglas de seguridad. La segunda migración carga los negocios de la demo; la de talleres cambia el restaurante de la demo por un taller. |
@@ -60,8 +63,9 @@ Solo se reserva y se cancela con funciones de la base de datos (`reservar_cita`,
 | `src/lib/validacion.ts` | Qué datos se aceptan en cada formulario (Zod). |
 | `src/app/n/[slug]/` | La web pública de cada negocio, pintada con su tema (variables CSS `--n-*`). |
 | `src/app/n/[slug]/reservar/` | Reservar: elegir servicio, día, profesional y hora, o plaza en una clase. Funciona sin JavaScript. |
-| `src/app/panel/` | El área privada: mis negocios, crear un negocio, mis reservas, y el resumen y la agenda del día de cada negocio. |
-| `src/app/acciones/` | Lo que pasa al enviar un formulario (entrar, registrarse, crear un negocio, reservar, cancelar). |
+| `src/app/panel/` | El área privada: mis negocios, crear un negocio, mis reservas y, en cada negocio, el resumen, la agenda del día y la gestión del dueño (servicios, horario, equipo, datos y web). |
+| `src/lib/panel.ts` | Lecturas del panel de gestión (también lo desactivado). |
+| `src/app/acciones/` | Lo que pasa al enviar un formulario (entrar, registrarse, crear un negocio, reservar, cancelar y todo el panel de gestión en `panel.ts`). |
 | `src/components/` | Piezas de la interfaz: el marco con los colores de cada negocio, formularios, tarjetas y etiquetas. |
 | `tests/` | Pruebas de la validación, las fechas en la zona del negocio y la vuelta segura después de entrar (vitest). |
 | `herramientas/probar-base.sh` | Aplica las migraciones en un PostgreSQL local vacío y ejecuta las pruebas de la base de datos. |

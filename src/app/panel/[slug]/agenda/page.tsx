@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PestanasNegocio } from "@/components/panel";
 import { AvisoResultado, BotonCancelar } from "@/components/reservas";
 import { ESTILO_BOTON, Tarjeta, Titulo } from "@/components/ui";
 import { EQUIPO, exigirPapel } from "@/lib/auth";
@@ -37,6 +38,7 @@ export default async function Agenda({ params, searchParams }: PageProps<"/panel
   return (
     <>
       <Titulo sub={<span className="capitalize">{formatoDia.format(new Date(`${dia}T12:00:00Z`))}</span>}>Agenda de {negocio.nombre}</Titulo>
+      <PestanasNegocio slug={slug} actual="agenda" esDuenio={negocio.rol === "duenio"} />
       <AvisoResultado busqueda={busqueda} />
 
       <nav aria-label="Cambiar de día" className="mb-6 flex flex-wrap gap-2">
