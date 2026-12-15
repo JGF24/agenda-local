@@ -3,7 +3,7 @@ import { borrarServicio, guardarServicio } from "@/app/acciones/panel";
 import { AvisoPanel, AvisoSoloLectura, BotonGuardar, BotonQuitar, CampoPanel, CasillaPanel, Ocultos, PestanasNegocio, SelectorPanel } from "@/components/panel";
 import { Tarjeta, Titulo } from "@/components/ui";
 import { exigirPapel, SOLO_DUENIO } from "@/lib/auth";
-import { agrupar, duracion, precioServicio } from "@/lib/formato";
+import { agrupar, centimos, duracion, precioServicio } from "@/lib/formato";
 import { serviciosDelNegocio } from "@/lib/panel";
 import type { ServicioPanel } from "@/lib/tipos";
 
@@ -57,6 +57,7 @@ function FichaServicio({ slug, servicio: s }: { slug: string; servicio: Servicio
     precioServicio(s),
     duracion(s.duracion_min),
     s.tipo === "clase" ? `clase de ${s.aforo} plazas` : s.reservable ? "cita" : "no se reserva",
+    s.cobro === "senal" ? `señal de ${centimos(s.senal_centimos ?? 0)}` : s.cobro === "total" ? "se paga al reservar" : "",
   ].filter(Boolean);
   return (
     <Tarjeta className={s.activo ? "" : "opacity-70"}>
@@ -138,12 +139,28 @@ function FormularioServicio({ slug, servicio }: { slug: string; servicio?: Servi
         max={100}
         defaultValue={servicio?.aforo ?? 1}
       />
+      <SelectorPanel etiqueta="Cobro" name="cobro" prefijo={prefijo} defaultValue={servicio?.cobro ?? "local"}>
+        <option value="local">Se paga en el local</option>
+        <option value="senal">Señal con tarjeta al reservar</option>
+        <option value="total">Pago completo con tarjeta al reservar</option>
+      </SelectorPanel>
+      <CampoPanel
+        etiqueta="Señal (€, si pides señal)"
+        name="senal"
+        prefijo={prefijo}
+        type="number"
+        min={0.5}
+        step="0.01"
+        inputMode="decimal"
+        defaultValue={servicio?.senal_centimos ? servicio.senal_centimos / 100 : ""}
+      />
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2 pb-2">
         <CasillaPanel etiqueta="Se puede reservar" name="reservable" prefijo={prefijo} defaultChecked={servicio?.reservable ?? true} />
         <CasillaPanel etiqueta="Sale en la web" name="activo" prefijo={prefijo} defaultChecked={servicio?.activo ?? true} />
       </div>
       <p className="text-xs text-suave sm:col-span-2">
-        Las plazas solo cuentan en las clases. Los días y las horas de cada clase se ponen en Horario.
+        Las plazas solo cuentan en las clases. Los días y las horas de cada clase se ponen en Horario. Con señal o pago completo, el cliente paga con
+        tarjeta (Stripe) al reservar; el plazo para cancelar y que se le devuelva está en Datos y web.
       </p>
       <div className="sm:col-span-2">
         <BotonGuardar>{servicio ? "Guardar cambios" : "Añadir servicio"}</BotonGuardar>

@@ -29,7 +29,7 @@ Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de
 | Panel del negocio: servicios, horario de apertura y de clases, equipo, acceso al panel y datos de la web, editables por el dueño | ✅ Hecho |
 | Panel del negocio: clientes (con visitas y próximas citas) y estadísticas por periodo | ✅ Hecho |
 | Reservar a la vez un profesional y un puesto (mecánico + elevador) | ⏳ |
-| Cobros con Stripe (modo prueba) | ⏳ |
+| Cobros con Stripe (modo prueba): pago o señal al reservar, devolución si se cancela a tiempo y pestaña de cobros | ✅ Hecho |
 | Asistente con IA en la web de cada negocio (y WhatsApp con el simulador) | ⏳ |
 | Demo pública sin registro (entrar como dueño o como cliente), con dos meses de reservas inventadas y reinicio cada noche | ✅ Hecho |
 
@@ -56,6 +56,24 @@ Cada negocio tiene unos 80 clientes inventados y reservas de los últimos 60 dí
 Las cuentas de demostración las comparte todo el mundo y su clave es pública. Las protege la base de datos, no la clave:
 - un trigger en cada tabla del negocio les impide escribir, venga de la web, de la API o de una función, y solo pueden reservar y cancelar;
 - solo ven perfiles de demostración: si una persona real reserva en un negocio de ejemplo, quien pruebe la demo no ve su email ni su teléfono.
+
+### Cobros con Stripe
+
+Cada servicio dice cómo se cobra: en el local, con una **señal** al reservar o con el **pago completo** al reservar. En la demo piden pago las mechas, el alisado y el recogido de Lúa Estudio, la primera visita de FisioMar y la revisión oficial de Talleres Rodas. Se paga con la tarjeta de prueba `4242 4242 4242 4242` (cualquier fecha futura y cualquier CVC).
+
+- Al elegir hora, la reserva se guarda **apartando el hueco 35 minutos** y el cliente pasa a Stripe Checkout (la sesión caduca a los 31). Si no paga, la reserva se borra sola y el hueco queda libre.
+- La reserva solo queda confirmada cuando **Stripe** dice que está pagada: por el aviso firmado (webhook) o porque, al volver de Checkout, la web pide otra vez la sesión a Stripe. Lo que diga el navegador no cuenta. El importe lo calcula la base de datos, en céntimos.
+- Si el cliente cancela con la antelación que fija el negocio (24 h por defecto) o cancela el negocio, el pago se **devuelve** solo. Si la devolución falla, queda «pendiente» y se reintenta.
+- La pestaña **Cobros** del panel enseña cada cobro y cada devolución.
+- Solo se aceptan claves de prueba (`sk_test_`): aquí no se mueve dinero real.
+
+Para activarlo en local, pon en `.env.local` `SUPABASE_SECRET_KEY` y `STRIPE_SECRET_KEY`. Los avisos de Stripe en local llegan con la CLI de Stripe:
+
+```bash
+stripe listen --forward-to localhost:3000/api/stripe/webhook   # imprime el STRIPE_WEBHOOK_SECRET
+```
+
+Sin la CLI también funciona: la vuelta de Checkout confirma el pago, y la limpieza de cada 5 minutos suelta lo que nadie pagó. En la web publicada hay que crear en Stripe (Developers → Webhooks) un endpoint a `https://<tu-web>/api/stripe/webhook` con los eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired` y `charge.refunded`, y poner su secreto en `STRIPE_WEBHOOK_SECRET_PRODUCCION`.
 
 ## Cómo está hecho
 
@@ -98,7 +116,7 @@ Los clientes (`clientes_negocio`) los ve todo el equipo; las estadísticas (`est
 | `herramientas/probar-base.sh` | Aplica las migraciones en un PostgreSQL local vacío y ejecuta las pruebas de la base de datos. |
 | `herramientas/publicar-cloudflare.mjs` | Compila y publica la web en Cloudflare sin meter las claves en el paquete. |
 
-Tecnologías: Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, Supabase (PostgreSQL y autenticación) y Zod. Stripe y la API de Claude llegan con sus módulos.
+Tecnologías: Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, Supabase (PostgreSQL y autenticación), Zod y Stripe (Checkout, en modo prueba). La API de Claude llega con su módulo.
 
 ## Ponerlo en marcha
 

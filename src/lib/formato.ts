@@ -107,6 +107,11 @@ export const MENSAJE_RESERVA: Record<string, string> = {
   completa: "Esa clase está completa.",
   limite: "Ya tienes 5 reservas pendientes en este negocio. Cancela alguna para reservar otra.",
   demo: "Las cuentas de demostración no pueden reservar.",
+  pago_cancelado: "No has terminado de pagar, así que no se ha hecho la reserva. El hueco vuelve a estar libre.",
+  pagos_no_disponibles: "Este servicio se paga al reservar y ahora mismo el pago con tarjeta no está disponible. Llama al negocio para reservar.",
+  pago_fallo: "No se ha podido completar el pago. Inténtalo de nuevo.",
+  pago_pendiente: "Stripe todavía no ha confirmado el pago. Si se confirma, verás la reserva aquí en unos minutos.",
+  pago_tarde: "El pago llegó cuando la reserva ya no estaba apartada, así que te hemos devuelto el dinero. Vuelve a reservar.",
 };
 
 export function mensajeReserva(codigo: string | null | undefined): string {
@@ -116,4 +121,45 @@ export function mensajeReserva(codigo: string | null | undefined): string {
 /** Pone en mayúscula solo la primera letra ("martes, 15 de diciembre" → "Martes, 15 de diciembre"). */
 export function mayuscula(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+/** 2050 céntimos → «20,50 €». */
+export function centimos(cantidad: number): string {
+  return euros(cantidad / 100);
+}
+
+/** El plazo para cancelar con devolución: «24 h», «2 días», o «hasta que empiece» si es 0. */
+export function plazoCancelacion(horas: number): string {
+  if (horas <= 0) return "hasta que empiece";
+  if (horas % 24 === 0 && horas >= 48) return `${horas / 24} días`;
+  return `${horas} h`;
+}
+
+/** Lo que se paga con tarjeta al reservar, en céntimos (0 si se paga en el local). */
+export function importeAlReservar(servicio: Pick<Servicio, "cobro" | "senal_centimos" | "precio">): number {
+  if (servicio.cobro === "senal") return servicio.senal_centimos ?? 0;
+  if (servicio.cobro === "total") return Math.round((servicio.precio ?? 0) * 100);
+  return 0;
+}
+
+/** Etiqueta corta para la lista de servicios: «Señal 20 €», «Pago online» o null. */
+export function etiquetaCobro(servicio: Pick<Servicio, "cobro" | "senal_centimos" | "precio">): string | null {
+  if (servicio.cobro === "senal") return `Señal ${centimos(importeAlReservar(servicio))}`;
+  if (servicio.cobro === "total") return "Pago online";
+  return null;
+}
+
+/** Explicación para el cliente antes de reservar un servicio que se paga al reservar (o null si se paga en el local). */
+export function avisoCobro(servicio: Pick<Servicio, "cobro" | "senal_centimos" | "precio">, horasCancelacion: number): string | null {
+  const importe = importeAlReservar(servicio);
+  if (!importe) return null;
+  const que = servicio.cobro === "senal" ? `una señal de ${centimos(importe)} (el resto, en el local)` : `el total, ${centimos(importe)}`;
+  return `Para reservar se paga con tarjeta ${que}. ${avisoDevolucion(horasCancelacion)}`;
+}
+
+/** «Si cancelas con al menos 24 h de antelación, te lo devolvemos.» */
+export function avisoDevolucion(horasCancelacion: number): string {
+  return horasCancelacion > 0
+    ? `Si cancelas con al menos ${plazoCancelacion(horasCancelacion)} de antelación, te lo devolvemos.`
+    : "Si cancelas antes de que empiece, te lo devolvemos.";
 }

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { exigirPapel, SOLO_DUENIO } from "@/lib/auth";
+import { devolverPago, pagosConfigurados } from "@/lib/pagos";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import {
   esquemaAsignacion,
@@ -26,7 +27,7 @@ import {
  *   4. vuelven a la página con ?ok=codigo o ?error=codigo (ver AvisoPanel).
  */
 
-type Seccion = "servicios" | "horario" | "equipo" | "datos";
+type Seccion = "servicios" | "horario" | "equipo" | "datos" | "cobros";
 
 async function deDuenio(datos: FormData, seccion: Seccion) {
   const slug = esquemaSlug.safeParse(datos.get("slug"));
@@ -69,7 +70,7 @@ export async function guardarServicio(datos: FormData) {
   const { id, ...servicio } = validar(
     esquemaServicio,
     {
-      ...campos(datos, ["id", "nombre", "categoria", "descripcion", "precio", "precio_texto", "duracion_min", "tipo", "aforo"]),
+      ...campos(datos, ["id", "nombre", "categoria", "descripcion", "precio", "precio_texto", "duracion_min", "tipo", "aforo", "cobro", "senal"]),
       reservable: datos.get("reservable"),
       activo: datos.get("activo"),
     },
@@ -217,9 +218,28 @@ export async function guardarDatos(datos: FormData) {
   const { negocio, pagina, supabase } = await deDuenio(datos, "datos");
   const ficha = validar(
     esquemaDatosNegocio,
-    { ...campos(datos, ["nombre", "descripcion", "ciudad", "direccion", "telefono", "email"]), publicado: datos.get("publicado") },
+    { ...campos(datos, ["nombre", "descripcion", "ciudad", "direccion", "telefono", "email", "horas_cancelacion"]), publicado: datos.get("publicado") },
     pagina,
   );
   const { error } = await supabase.from("negocios").update(ficha).eq("id", negocio.id);
   terminar(pagina, error, "guardado");
+}
+
+// ---------------------------------------------------------------------------
+// Cobros
+// ---------------------------------------------------------------------------
+
+/** Vuelve a pedir a Stripe una devolución que quedó pendiente. */
+export async function reintentarDevolucion(datos: FormData) {
+  const { negocio, pagina, supabase } = await deDuenio(datos, "cobros");
+  const { id } = validar(esquemaId, { id: datos.get("id") }, pagina);
+  const { data: pago } = await supabase
+    .from("pagos")
+    .select("id, stripe_pago")
+    .eq("id", id)
+    .eq("negocio_id", negocio.id)
+    .eq("estado", "por_devolver")
+    .maybeSingle();
+  const devuelto = pago?.stripe_pago && pagosConfigurados() ? await devolverPago(pago.stripe_pago, pago.id) : false;
+  terminar(pagina, devuelto ? null : { code: "devolucion" }, "devuelto", { devolucion: "devolucion" });
 }

@@ -5,7 +5,7 @@ import { AvisoResultado, BotonCancelar } from "@/components/reservas";
 import { ESTILO_BOTON, Tarjeta, Titulo } from "@/components/ui";
 import { EQUIPO, exigirPapel } from "@/lib/auth";
 import { agendaNegocio } from "@/lib/datos";
-import { agrupar, fechaEn, mayuscula, sumarDias } from "@/lib/formato";
+import { agrupar, centimos, fechaEn, mayuscula, sumarDias } from "@/lib/formato";
 import type { ReservaAgenda } from "@/lib/tipos";
 
 export const metadata: Metadata = { title: "Agenda" };
@@ -107,6 +107,14 @@ function Cliente({ reserva }: { reserva: ReservaAgenda }) {
       {nombreCliente(reserva)}
       {reserva.cliente?.telefono ? ` · ${reserva.cliente.telefono}` : ""}
       {reserva.origen !== "web" ? ` · por ${reserva.origen}` : ""}
+      {reserva.pago?.estado === "pendiente" ? <span className="text-aviso"> · Pendiente de pago</span> : null}
+      {reserva.pago?.estado === "pagado" ? (
+        <span className="text-bien">
+          {" "}
+          · Pagado {centimos(reserva.pago.importe_centimos)}
+          {reserva.pago.concepto === "senal" ? " de señal" : ""}
+        </span>
+      ) : null}
     </p>
   );
 }

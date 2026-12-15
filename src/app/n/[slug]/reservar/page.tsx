@@ -5,7 +5,7 @@ import { Suspense, type ReactNode } from "react";
 import { reservarCita, reservarPlaza } from "@/app/acciones/reservas";
 import { BOTON_NEGOCIO_SECUNDARIO, MarcoNegocio } from "@/components/marco-negocio";
 import { fichaNegocio, huecosLibres, sesionesConPlazas } from "@/lib/datos";
-import { agrupar, diaSemana, diasSiguientes, duracion, mayuscula, mensajeReserva, precioServicio } from "@/lib/formato";
+import { agrupar, avisoCobro, avisoDevolucion, centimos, diaSemana, diasSiguientes, duracion, etiquetaCobro, importeAlReservar, mayuscula, mensajeReserva, precioServicio } from "@/lib/formato";
 import type { FichaNegocio, Servicio } from "@/lib/tipos";
 
 /**
@@ -89,7 +89,10 @@ function ElegirServicio({ negocio, citas, hayClases }: { negocio: FichaNegocio; 
                     <span className="block font-medium">{s.nombre}</span>
                     <span className="text-sm text-[var(--n-suave)]">{duracion(s.duracion_min)}</span>
                   </span>
-                  <span className="shrink-0 font-semibold">{precioServicio(s)}</span>
+                  <span className="shrink-0 text-right">
+                    <span className="block font-semibold">{precioServicio(s)}</span>
+                    {etiquetaCobro(s) ? <span className="block text-xs text-[var(--n-suave)]">{etiquetaCobro(s)}</span> : null}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -192,7 +195,11 @@ async function ElegirHueco({ negocio, servicio, dia, con }: { negocio: FichaNego
         ) : (
           <p className="text-[var(--n-suave)]">No quedan huecos libres este día. Prueba con otro.</p>
         )}
-        <p className="mt-4 text-sm text-[var(--n-suave)]">Al pulsar una hora la reserva queda hecha. Si no has entrado en tu cuenta, te la pediremos antes.</p>
+        {avisoCobro(servicio, negocio.horas_cancelacion) ? (
+          <AvisoPago texto={avisoCobro(servicio, negocio.horas_cancelacion)!} />
+        ) : (
+          <p className="mt-4 text-sm text-[var(--n-suave)]">Al pulsar una hora la reserva queda hecha. Si no has entrado en tu cuenta, te la pediremos antes.</p>
+        )}
       </Paso>
     </div>
   );
@@ -200,6 +207,11 @@ async function ElegirHueco({ negocio, servicio, dia, con }: { negocio: FichaNego
 
 async function ElegirClase({ negocio }: { negocio: FichaNegocio }) {
   const sesiones = await sesionesConPlazas(negocio.id, 7);
+  const servicios = new Map(negocio.servicios.map((s) => [s.id, s]));
+  const conPago = sesiones.some((s) => {
+    const servicio = servicios.get(s.servicio_id);
+    return servicio ? importeAlReservar(servicio) > 0 : false;
+  });
   const formatoDia = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: negocio.zona_horaria });
   const formatoHora = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: negocio.zona_horaria });
 
@@ -208,12 +220,17 @@ async function ElegirClase({ negocio }: { negocio: FichaNegocio }) {
   }
   return (
     <div className="space-y-8">
+      {conPago ? (
+        <AvisoPago texto={`Algunas clases se pagan con tarjeta al reservar. ${avisoDevolucion(negocio.horas_cancelacion)}`} />
+      ) : null}
       {agrupar(sesiones, (s) => formatoDia.format(new Date(s.empieza))).map((grupo) => (
         <div key={grupo.clave}>
           <h2 className="text-sm font-semibold tracking-wide text-[var(--n-primario)]">{mayuscula(grupo.clave)}</h2>
           <ul className="mt-3 divide-y divide-[var(--n-borde)] rounded-2xl border border-[var(--n-borde)]">
             {grupo.items.map((s) => {
               const libres = s.aforo - s.ocupadas;
+              const servicioClase = servicios.get(s.servicio_id);
+              const importe = servicioClase ? importeAlReservar(servicioClase) : 0;
               return (
                 <li key={s.id} className="flex items-center justify-between gap-4 p-4">
                   <div>
@@ -234,7 +251,7 @@ async function ElegirClase({ negocio }: { negocio: FichaNegocio }) {
                         type="submit"
                         className="rounded-full bg-[var(--n-primario)] px-4 py-2 text-sm font-semibold text-[var(--n-sobre-primario)] hover:opacity-90"
                       >
-                        Reservar plaza
+                        {importe ? `Reservar y pagar ${centimos(importe)}` : "Reservar plaza"}
                       </button>
                     </form>
                   ) : null}
@@ -244,6 +261,19 @@ async function ElegirClase({ negocio }: { negocio: FichaNegocio }) {
           </ul>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Aviso antes de reservar algo que se paga con tarjeta. Todo va en modo prueba de Stripe. */
+function AvisoPago({ texto }: { texto: string }) {
+  return (
+    <div className="mt-4 rounded-xl border border-[var(--n-borde)] bg-[var(--n-superficie)] p-4 text-sm">
+      <p>{texto}</p>
+      <p className="mt-2 text-[var(--n-suave)]">
+        Al pulsar pasarás a la página de pago de Stripe y el hueco queda apartado 30 minutos. Es una demo en modo prueba: paga con la tarjeta{" "}
+        <span className="font-mono">4242 4242 4242 4242</span>, cualquier fecha futura y cualquier CVC.
+      </p>
     </div>
   );
 }
