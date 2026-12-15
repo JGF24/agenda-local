@@ -7,7 +7,7 @@ import { NOMBRE_SECTOR } from "@/lib/tipos";
 
 const MODULOS = [
   { titulo: "Web propia", texto: "Una web rápida con sus servicios, precios, horario, equipo y opiniones, con los colores del negocio." },
-  { titulo: "Reservas online", texto: "Citas con un profesional, plazas en clases o mesas por franja, sin dobles reservas ni pasarse del aforo." },
+  { titulo: "Reservas online", texto: "Citas con un profesional, plazas en clases o hueco en el taller, sin dobles reservas ni pasarse del aforo." },
   { titulo: "Cobros", texto: "Pago o señal al reservar con Stripe, y las cuotas mensuales de quien tiene socios." },
   { titulo: "Panel del negocio", texto: "Agenda del día, clientes, catálogo, horario, equipo y estadísticas, con permisos para cada persona." },
   { titulo: "Asistente con IA", texto: "Responde con la información del negocio y reserva por la web o por WhatsApp." },
@@ -37,7 +37,7 @@ export default function Portada() {
           </p>
         ) : null}
 
-        <p className="text-sm font-semibold tracking-wide text-marca">Para peluquerías, clínicas, restaurantes, gimnasios…</p>
+        <p className="text-sm font-semibold tracking-wide text-marca">Para peluquerías, clínicas, talleres, gimnasios…</p>
         <h1 className="mt-3 max-w-3xl font-titulo text-5xl font-bold leading-tight tracking-tight sm:text-6xl">
           Tu negocio, <span className="text-marca">abierto también en internet</span>
         </h1>

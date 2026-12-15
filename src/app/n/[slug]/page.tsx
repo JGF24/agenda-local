@@ -175,8 +175,7 @@ function Seccion({ id, titulo, sub, children }: { id: string; titulo: string; su
 
 function Servicios({ negocio }: { negocio: FichaNegocio }) {
   const textos = negocio.contenido.textosServicios;
-  // Lo que se muestra en la carta o el catálogo. La «Mesa» del restaurante es para reservar, no un plato.
-  const visibles = negocio.servicios.filter((s) => !(s.tipo === "mesa" && s.reservable));
+  const visibles = negocio.servicios;
   if (!visibles.length) return null;
   return (
     <Seccion id="servicios" titulo={textos?.titulo ?? "Servicios y precios"} sub={textos?.subtitulo}>

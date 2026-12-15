@@ -48,11 +48,11 @@ describe("nuevo negocio", () => {
   });
 
   it("rechaza sectores que no existen", () => {
-    expect(esquemaNuevoNegocio.safeParse({ nombre: "Lúa", slug: "lua", sector: "taller" }).success).toBe(false);
+    expect(esquemaNuevoNegocio.safeParse({ nombre: "Lúa", slug: "lua", sector: "restaurante" }).success).toBe(false);
   });
 
   it("propone la dirección a partir del nombre", () => {
     expect(slugDesdeNombre("Lúa Estudio")).toBe("lua-estudio");
-    expect(slugDesdeNombre("  Casa Breogán & Cía. ")).toBe("casa-breogan-cia");
+    expect(slugDesdeNombre("  Talleres Rodas & Cía. ")).toBe("talleres-rodas-cia");
   });
 });
