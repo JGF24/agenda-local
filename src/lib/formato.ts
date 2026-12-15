@@ -112,3 +112,8 @@ export const MENSAJE_RESERVA: Record<string, string> = {
 export function mensajeReserva(codigo: string | null | undefined): string {
   return (codigo && MENSAJE_RESERVA[codigo]) || "No se ha podido completar. Inténtalo de nuevo.";
 }
+
+/** Pone en mayúscula solo la primera letra ("martes, 15 de diciembre" → "Martes, 15 de diciembre"). */
+export function mayuscula(texto: string): string {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}

@@ -6,6 +6,16 @@ Una sola aplicación para muchos negocios locales. Cada negocio tiene su **web p
 
 Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de «la app de un gimnasio» a «la plataforma que monto para tu negocio».
 
+## Capturas
+
+| Estadísticas del negocio | Agenda del día |
+|---|---|
+| ![Estadísticas de Lúa Estudio en los últimos 30 días](docs/capturas/estadisticas.jpg) | ![Agenda del día de Lúa Estudio](docs/capturas/agenda.jpg) |
+| **Clientes** | **Reservar desde la web del negocio** |
+| ![Lista de clientes con visitas, próxima cita y facturado](docs/capturas/clientes.jpg) | ![Elegir día y hora para un corte en Lúa Estudio](docs/capturas/reservar.jpg) |
+
+![Web pública de Lúa Estudio](docs/capturas/web.jpg)
+
 ## Estado
 
 | Módulo | Estado |
@@ -19,7 +29,7 @@ Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de
 | Reservar a la vez un profesional y un puesto (mecánico + elevador) | ⏳ |
 | Cobros con Stripe (modo prueba) | ⏳ |
 | Asistente con IA en la web de cada negocio (y WhatsApp con el simulador) | ⏳ |
-| Demo pública sin registro (entrar como dueño o como cliente) | ⏳ |
+| Demo pública sin registro (entrar como dueño o como cliente), con dos meses de reservas inventadas y reinicio cada noche | ✅ Hecho |
 
 ## Negocios de la demo
 
@@ -31,6 +41,19 @@ Todos son ficticios. Lúa Estudio y FisioMar salen de [webs-negocio](https://git
 | FisioMar | Fisioterapia | Cita con un fisioterapeuta |
 | Talleres Rodas | Taller mecánico | Cita con un mecánico (Iria, Manuel…) para lo que dura el trabajo |
 | Forja Gym | Gimnasio | Plaza en una clase con aforo |
+
+### Probar la demo
+
+En la portada y en la página de entrar hay dos botones que entran sin registrarse:
+
+- **Probar como dueño**: la cuenta de Marta, dueña de los cuatro negocios. Ve el panel de cada uno (agenda, clientes, estadísticas, servicios, horario y equipo), pero no puede cambiar nada.
+- **Probar como cliente**: la cuenta de Lucas, que ya tiene algunas reservas y puede reservar y cancelar en cualquiera de los cuatro.
+
+Cada negocio tiene unos 80 clientes inventados y reservas de los últimos 60 días y de las dos próximas semanas. Cada noche (`rellenar_demo`, con `pg_cron`) se borra todo lo de la demo y se vuelve a generar alrededor de la fecha del día.
+
+Las cuentas de demostración las comparte todo el mundo y su clave es pública. Las protege la base de datos, no la clave:
+- un trigger en cada tabla del negocio les impide escribir, venga de la web, de la API o de una función, y solo pueden reservar y cancelar;
+- solo ven perfiles de demostración: si una persona real reserva en un negocio de ejemplo, quien pruebe la demo no ve su email ni su teléfono.
 
 ## Cómo está hecho
 

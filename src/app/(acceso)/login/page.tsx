@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BotonesDemo } from "@/components/demo";
 import { AvisoDeEnlace, FormularioLogin } from "@/components/formularios-acceso";
 import { Tarjeta } from "@/components/ui";
 
@@ -24,6 +25,11 @@ export default function PaginaLogin() {
           Créala aquí
         </Link>
       </p>
+      <div className="mt-6 border-t border-borde pt-6">
+        <h2 className="font-semibold">¿Solo quieres mirar?</h2>
+        <p className="mt-1 mb-4 text-sm text-suave">Entra en la demo sin registrarte. Todo es inventado y vuelve a empezar cada noche.</p>
+        <BotonesDemo principal={null} />
+      </div>
     </Tarjeta>
   );
 }

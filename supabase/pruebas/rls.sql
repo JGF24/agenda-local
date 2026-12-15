@@ -147,6 +147,8 @@ end $$;
 -- Reservas
 -- ===========================================================================
 reset role;
+-- La demo viene con reservas inventadas; para probar las reglas con calma, se vacía.
+delete from public.reservas r using public.negocios n where n.id = r.negocio_id and n.demo;
 -- Un martes dentro de 1 a 2 semanas (Lúa Estudio abre los martes de 9:30 a 14:00 y de 16:00 a 20:00).
 select set_config('pruebas.martes', (current_date + 7 + ((2 - extract(isodow from current_date)::int + 7) % 7))::text, false);
 select set_config('pruebas.lua', 'a9e1c1a0-0000-4000-8000-000000000001', false);
@@ -484,6 +486,86 @@ select pg_temp.comprobar(
 select pg_temp.comprobar(
   jsonb_array_length(public.estadisticas_negocio(current_setting('pruebas.lua')::uuid, 9999) -> 'por_dia') = 365,
   'el periodo de las estadísticas se limita a un año');
+
+-- ---------------------------------------------------------------------------
+-- Demostración pública
+-- ---------------------------------------------------------------------------
+-- Como la tarea programada: sin usuario.
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.comprobar(public.rellenar_demo() > 100, 'la demo se rellena con citas inventadas');
+select pg_temp.comprobar(
+  (select count(*) from public.reservas r where r.negocio_id = current_setting('pruebas.lua')::uuid and r.empieza < now() and r.estado = 'confirmada') > 50,
+  'Lúa Estudio tiene un historial de citas pasadas');
+select pg_temp.comprobar(
+  (select count(distinct r.sesion_id) from public.reservas r join public.sesiones s on s.id = r.sesion_id
+    where s.negocio_id = 'a9e1c1a0-0000-4000-8000-000000000004' and s.empieza < now()) > 10,
+  'Forja Gym tiene clases pasadas con gente apuntada');
+select pg_temp.comprobar(
+  not exists (
+    select 1 from public.reservas a join public.reservas b
+      on a.recurso_id = b.recurso_id and a.id < b.id and a.estado = 'confirmada' and b.estado = 'confirmada'
+     and tstzrange(a.empieza, a.termina) && tstzrange(b.empieza, b.termina)),
+  'las citas inventadas no se pisan');
+select pg_temp.comprobar(
+  (select count(*) from public.reservas where cliente_id = 'de000000-0000-4000-8000-000000000002') between 1 and 8,
+  'el cliente de la demo ya tiene algunas reservas');
+select pg_temp.comprobar((select bool_and(demo) from public.perfiles where id::text like 'de000000-%'), 'las cuentas de la demo están marcadas como demo');
+
+-- La dueña de la demo ve, pero no cambia nada.
+select pg_temp.como('de000000-0000-4000-8000-000000000001');
+select pg_temp.comprobar(public.mi_rol_en(current_setting('pruebas.lua')::uuid) = 'duenio', 'la cuenta demo es dueña de los negocios de la demo');
+do $$ begin
+  update public.servicios set precio = 1 where negocio_id = current_setting('pruebas.lua')::uuid;
+  raise exception 'FALLA: la cuenta demo ha cambiado precios';
+exception when insufficient_privilege then
+  raise notice 'ok: la cuenta demo no cambia el catálogo';
+end $$;
+do $$ begin
+  delete from public.horario_apertura where negocio_id = current_setting('pruebas.lua')::uuid;
+  raise exception 'FALLA: la cuenta demo ha borrado el horario';
+exception when insufficient_privilege then
+  raise notice 'ok: la cuenta demo no borra el horario';
+end $$;
+do $$ begin
+  perform public.anadir_empleado(current_setting('pruebas.lua')::uuid, 'dani@ejemplo.com');
+  raise exception 'FALLA: la cuenta demo ha añadido a alguien al equipo';
+exception when insufficient_privilege then
+  raise notice 'ok: la cuenta demo no añade gente al equipo';
+end $$;
+do $$ begin
+  perform public.crear_negocio('Negocio demo', 'negocio-demo');
+  raise exception 'FALLA: la cuenta demo ha creado un negocio';
+exception when others then
+  if sqlerrm like 'FALLA%' then raise; end if;
+  raise notice 'ok: la cuenta demo no crea negocios';
+end $$;
+select pg_temp.comprobar(
+  (select count(*) from public.clientes_negocio(current_setting('pruebas.lua')::uuid)) > 10
+  and not exists (select 1 from public.clientes_negocio(current_setting('pruebas.lua')::uuid) where nombre = 'Carla Clienta'),
+  'la cuenta demo ve a los clientes inventados, pero no a las personas reales que reservaron');
+select pg_temp.comprobar(not exists (select 1 from public.perfiles where not demo), 'la cuenta demo no ve ningún perfil real');
+select pg_temp.comprobar(
+  (public.estadisticas_negocio(current_setting('pruebas.lua')::uuid, 30) ->> 'reservas')::int > 20,
+  'las estadísticas de la demo tienen datos');
+
+-- El cliente de la demo puede reservar y cancelar, como cualquiera.
+select pg_temp.como('de000000-0000-4000-8000-000000000002');
+select set_config('pruebas.reserva_demo', (
+  select public.reservar_cita(h_servicio, h.empieza, h.recurso_id)
+    from (select pg_temp.servicio(current_setting('pruebas.lua'), 'Corte caballero') as h_servicio) x
+   cross join lateral public.huecos_libres(x.h_servicio, current_setting('pruebas.martes')::date) h
+   order by h.empieza desc limit 1), false);
+select pg_temp.comprobar(current_setting('pruebas.reserva_demo') = 'ok', 'el cliente de la demo reserva una cita');
+select pg_temp.comprobar(
+  public.cancelar_reserva((select max(id) from public.reservas where cliente_id = 'de000000-0000-4000-8000-000000000002')) = 'ok',
+  'el cliente de la demo cancela su cita');
+do $$ begin
+  perform public.rellenar_demo();
+  raise exception 'FALLA: alguien con sesión ha reiniciado la demo';
+exception when insufficient_privilege then
+  raise notice 'ok: la demo solo la reinicia el servidor';
+end $$;
 
 reset role;
 \warn 'Todas las pruebas de la base de datos han pasado.'

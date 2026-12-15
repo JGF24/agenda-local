@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { BotonesDemo } from "@/components/demo";
 import { ESTILO_BOTON, Esqueleto, Marca, Tarjeta } from "@/components/ui";
 import { negociosPublicados } from "@/lib/datos";
 import { supabaseConfigurado } from "@/lib/supabase/config";
@@ -44,13 +45,15 @@ export default function Portada() {
         <p className="mt-5 max-w-xl text-lg text-suave">
           Web, reservas, cobros, clientes y un asistente con IA en un solo sitio. Mira cómo funciona en cuatro negocios de ejemplo.
         </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <a href="#negocios" className={ESTILO_BOTON.principal}>
-            Ver los negocios de ejemplo
-          </a>
-          <Link href="/registro" className={ESTILO_BOTON.secundario}>
-            Crear mi negocio
-          </Link>
+        <div className="mt-8">
+          <BotonesDemo />
+          <p className="mt-3 text-sm text-suave">
+            Sin registrarte. Entras en cuatro negocios de ejemplo con dos meses de reservas;{" "}
+            <a href="#negocios" className="font-semibold text-marca hover:underline">
+              o mira antes sus webs
+            </a>
+            .
+          </p>
         </div>
 
         <section aria-labelledby="negocios" className="mt-16 scroll-mt-8">

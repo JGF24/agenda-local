@@ -31,8 +31,8 @@ export async function reservarCita(datos: FormData) {
   const dia = String(datos.get("dia") ?? "");
   const pagina = `/n/${slug}/reservar?servicio=${servicio}${/^\d{4}-\d{2}-\d{2}$/.test(dia) ? `&dia=${dia}` : ""}`;
 
-  const usuario = await exigirSesionPara(pagina);
-  if (usuario.demo) redirect(`${pagina}&error=demo`);
+  // Las cuentas demo también reservan: la demo se reinicia cada noche.
+  await exigirSesionPara(pagina);
 
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase.rpc("reservar_cita", { p_servicio: servicio, p_empieza: empieza, p_recurso: recurso });
@@ -49,8 +49,8 @@ export async function reservarPlaza(datos: FormData) {
   const { slug, sesion } = revisado.data;
   const pagina = `/n/${slug}/reservar?clases=1`;
 
-  const usuario = await exigirSesionPara(pagina);
-  if (usuario.demo) redirect(`${pagina}&error=demo`);
+  // Las cuentas demo también reservan: la demo se reinicia cada noche.
+  await exigirSesionPara(pagina);
 
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase.rpc("reservar_plaza", { p_sesion: sesion });

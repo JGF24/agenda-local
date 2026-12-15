@@ -5,7 +5,7 @@ import { AvisoResultado, BotonCancelar } from "@/components/reservas";
 import { ESTILO_BOTON, Tarjeta, Titulo } from "@/components/ui";
 import { EQUIPO, exigirPapel } from "@/lib/auth";
 import { agendaNegocio } from "@/lib/datos";
-import { agrupar, fechaEn, sumarDias } from "@/lib/formato";
+import { agrupar, fechaEn, mayuscula, sumarDias } from "@/lib/formato";
 import type { ReservaAgenda } from "@/lib/tipos";
 
 export const metadata: Metadata = { title: "Agenda" };
@@ -37,7 +37,7 @@ export default async function Agenda({ params, searchParams }: PageProps<"/panel
 
   return (
     <>
-      <Titulo sub={<span className="capitalize">{formatoDia.format(new Date(`${dia}T12:00:00Z`))}</span>}>Agenda de {negocio.nombre}</Titulo>
+      <Titulo sub={<span>{mayuscula(formatoDia.format(new Date(`${dia}T12:00:00Z`)))}</span>}>Agenda de {negocio.nombre}</Titulo>
       <PestanasNegocio slug={slug} actual="agenda" esDuenio={negocio.rol === "duenio"} />
       <AvisoResultado busqueda={busqueda} />
 
