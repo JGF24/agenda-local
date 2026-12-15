@@ -134,5 +134,187 @@ exception when insufficient_privilege then
   raise notice 'ok: no se mezclan recursos de negocios distintos';
 end $$;
 
+-- ===========================================================================
+-- Reservas
+-- ===========================================================================
+reset role;
+-- Un martes dentro de 1 a 2 semanas (Lúa Estudio abre los martes de 9:30 a 14:00 y de 16:00 a 20:00).
+select set_config('pruebas.martes', (current_date + 7 + ((2 - extract(isodow from current_date)::int + 7) % 7))::text, false);
+select set_config('pruebas.lua', 'a9e1c1a0-0000-4000-8000-000000000001', false);
+create function pg_temp.servicio(p_negocio text, p_nombre text) returns bigint language sql as $$
+  select id from public.servicios where negocio_id = p_negocio::uuid and nombre = p_nombre
+$$;
+create function pg_temp.recurso(p_negocio text, p_nombre text) returns bigint language sql as $$
+  select id from public.recursos where negocio_id = p_negocio::uuid and nombre = p_nombre
+$$;
+create function pg_temp.a_las(p_hora text) returns timestamptz language sql as $$
+  select (current_setting('pruebas.martes')::date + p_hora::time) at time zone 'Europe/Madrid'
+$$;
+grant execute on all functions in schema pg_temp to anon, authenticated;
+-- Bea pasa a ser del equipo de Lúa Estudio.
+insert into public.miembros (negocio_id, usuario_id, rol)
+values (current_setting('pruebas.lua')::uuid, '00000000-0000-4000-8000-0000000000b2', 'empleado');
+
+-- Huecos: los ve cualquiera.
+select pg_temp.como(null);
+select pg_temp.comprobar(
+  (select min(empieza) from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), current_setting('pruebas.martes')::date)) = pg_temp.a_las('09:30'),
+  'el primer hueco del martes es a la hora de abrir');
+select pg_temp.comprobar(
+  (select max(empieza) from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), current_setting('pruebas.martes')::date)) = pg_temp.a_las('19:15'),
+  'el último hueco deja sitio para los 45 minutos antes de cerrar');
+select pg_temp.comprobar(
+  not exists (select 1 from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), current_setting('pruebas.martes')::date)
+               where empieza > pg_temp.a_las('13:15') and empieza < pg_temp.a_las('16:00')),
+  'no hay huecos en el cierre de mediodía');
+select pg_temp.comprobar(
+  (select count(distinct recurso) from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), current_setting('pruebas.martes')::date)) = 3,
+  'un servicio sin profesionales asignados lo hace cualquiera del equipo');
+select pg_temp.comprobar(
+  (select array_agg(distinct recurso) from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.lua'), 'Mechas balayage'), current_setting('pruebas.martes')::date)) = array['Uxía'],
+  'un servicio con profesional asignado solo lo hace ese profesional');
+select pg_temp.comprobar(
+  not exists (select 1 from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), current_setting('pruebas.martes')::date - 1)),
+  'un día cerrado no tiene huecos');
+
+select pg_temp.comprobar(
+  (select array_agg(distinct recurso) from public.huecos_libres(pg_temp.servicio('a9e1c1a0-0000-4000-8000-000000000003', 'Montaje de neumáticos'), current_setting('pruebas.martes')::date)) = array['Manuel'],
+  'en el taller la cita la atiende el mecánico asignado, no el elevador');
+
+-- Sin sesión no se reserva.
+do $$ begin
+  perform public.reservar_cita(1, now());
+  raise exception 'FALLA: el público ha podido llamar a reservar_cita';
+exception when insufficient_privilege then
+  raise notice 'ok: sin sesión no se puede reservar';
+end $$;
+
+-- Carla reserva con Uxía a las 10:00.
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select pg_temp.comprobar(
+  public.reservar_cita(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), pg_temp.a_las('10:00'), pg_temp.recurso(current_setting('pruebas.lua'), 'Uxía')) = 'ok',
+  'una clienta reserva una cita libre');
+select pg_temp.comprobar(public.mi_rol_en(current_setting('pruebas.lua')::uuid) = 'cliente', 'al reservar se queda como clienta del negocio');
+select pg_temp.comprobar(
+  not exists (select 1 from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), current_setting('pruebas.martes')::date)
+               where recurso = 'Uxía' and empieza > pg_temp.a_las('09:15') and empieza < pg_temp.a_las('10:45')),
+  'los huecos de Uxía que se solapan con la cita desaparecen');
+
+-- Dani intenta el mismo hueco con Uxía, y huecos que no valen.
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+select pg_temp.comprobar(
+  public.reservar_cita(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), pg_temp.a_las('10:15'), pg_temp.recurso(current_setting('pruebas.lua'), 'Uxía')) = 'hueco_no_valido',
+  'no se reserva un profesional que ya está ocupado');
+select pg_temp.comprobar(
+  public.reservar_cita(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), pg_temp.a_las('15:00')) = 'hueco_no_valido',
+  'no se reserva con el negocio cerrado');
+select pg_temp.comprobar(
+  public.reservar_cita(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), pg_temp.a_las('10:05')) = 'hueco_no_valido',
+  'no se reserva a una hora que no es de los huecos');
+select pg_temp.comprobar(
+  public.reservar_cita(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), now() - interval '1 day') = 'hueco_no_valido',
+  'no se reserva en el pasado');
+select pg_temp.comprobar(
+  public.reservar_cita(pg_temp.servicio(current_setting('pruebas.lua'), 'Bono 5 sesiones'), pg_temp.a_las('10:00')) = 'no_existe',
+  'no se reserva un servicio que no es reservable');
+select pg_temp.comprobar(
+  public.reservar_cita(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), pg_temp.a_las('10:00')) = 'ok',
+  'sin elegir profesional se asigna uno libre');
+select pg_temp.comprobar(
+  (select r.nombre from public.reservas x join public.recursos r on r.id = x.recurso_id) <> 'Uxía',
+  'el profesional asignado no es el que ya estaba ocupado');
+do $$ begin
+  insert into public.reservas (negocio_id, servicio_id, cliente_id, recurso_id, empieza, termina)
+  values (current_setting('pruebas.lua')::uuid, 1, '00000000-0000-4000-8000-0000000000d4', 1, now() + interval '1 day', now() + interval '25 hours');
+  raise exception 'FALLA: se ha podido escribir una reserva sin pasar por las funciones';
+exception when insufficient_privilege then
+  raise notice 'ok: las reservas solo se crean con las funciones';
+end $$;
+
+-- Aunque dos peticiones pasen la comprobación a la vez, la tabla no deja dos citas solapadas.
+reset role;
+do $$ begin
+  insert into public.reservas (negocio_id, servicio_id, cliente_id, recurso_id, empieza, termina)
+  select current_setting('pruebas.lua')::uuid, pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'),
+         '00000000-0000-4000-8000-0000000000d4', pg_temp.recurso(current_setting('pruebas.lua'), 'Uxía'),
+         pg_temp.a_las('10:30'), pg_temp.a_las('11:15');
+  raise exception 'FALLA: la tabla ha aceptado dos citas solapadas';
+exception when exclusion_violation then
+  raise notice 'ok: la base de datos impide dos citas solapadas del mismo profesional';
+end $$;
+
+-- Quién ve qué.
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select pg_temp.comprobar((select count(*) from public.reservas) = 1, 'una clienta solo ve sus reservas');
+select pg_temp.como('00000000-0000-4000-8000-0000000000b2');
+select pg_temp.comprobar((select count(*) from public.reservas where negocio_id = current_setting('pruebas.lua')::uuid) = 2, 'el equipo ve todas las reservas de su negocio');
+select pg_temp.comprobar((select count(*) from public.perfiles where id = '00000000-0000-4000-8000-0000000000d4') = 1, 'el equipo ve los datos de quien ha reservado');
+select pg_temp.como('00000000-0000-4000-8000-0000000000a1');
+select pg_temp.comprobar((select count(*) from public.reservas) = 0, 'el dueño de otro negocio no ve estas reservas');
+select pg_temp.como(null);
+do $$ begin
+  perform 1 from public.reservas;
+  raise exception 'FALLA: el público puede leer reservas';
+exception when insufficient_privilege then
+  raise notice 'ok: el público no puede leer reservas';
+end $$;
+
+-- Cancelar.
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select set_config('pruebas.cita_carla', (select id::text from public.reservas where estado = 'confirmada'), false);
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+select pg_temp.comprobar(public.cancelar_reserva(current_setting('pruebas.cita_carla')::bigint) = 'no_existe', 'nadie cancela la reserva de otra persona');
+select pg_temp.como('00000000-0000-4000-8000-0000000000b2');
+select pg_temp.comprobar(
+  public.cancelar_reserva((select id from public.reservas where cliente_id = '00000000-0000-4000-8000-0000000000d4' and estado = 'confirmada')) = 'ok',
+  'el equipo cancela una reserva de su negocio');
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select pg_temp.comprobar(public.cancelar_reserva(current_setting('pruebas.cita_carla')::bigint) = 'ok', 'cada uno cancela su propia reserva');
+select pg_temp.comprobar(public.cancelar_reserva(current_setting('pruebas.cita_carla')::bigint) = 'no_existe', 'una reserva cancelada no se cancela dos veces');
+select pg_temp.comprobar(
+  exists (select 1 from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), current_setting('pruebas.martes')::date)
+           where recurso = 'Uxía' and empieza = pg_temp.a_las('10:00')),
+  'al cancelar, el hueco vuelve a estar libre');
+
+-- Clases con aforo (Forja Gym).
+select pg_temp.como(null);
+select pg_temp.comprobar(
+  (select count(*) from public.sesiones_con_plazas('a9e1c1a0-0000-4000-8000-000000000004', 7)) > 0,
+  'el público ve las próximas clases con sus plazas');
+reset role;
+select set_config('pruebas.sesion', (select id::text from public.sesiones where empieza > now() + interval '1 day' order by empieza limit 1), false);
+update public.sesiones set aforo = 1 where id = current_setting('pruebas.sesion')::bigint;
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select pg_temp.comprobar(public.reservar_plaza(current_setting('pruebas.sesion')::bigint) = 'ok', 'se reserva una plaza libre');
+select pg_temp.comprobar(public.reservar_plaza(current_setting('pruebas.sesion')::bigint) = 'ya_reservada', 'no se reserva dos veces la misma clase');
+select pg_temp.comprobar(
+  (select reservada and ocupadas = 1 from public.sesiones_con_plazas('a9e1c1a0-0000-4000-8000-000000000004', 31) where id = current_setting('pruebas.sesion')::bigint),
+  'la clase sale como reservada y con la plaza ocupada');
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+select pg_temp.comprobar(public.reservar_plaza(current_setting('pruebas.sesion')::bigint) = 'completa', 'no se pasa del aforo');
+reset role;
+update public.sesiones set cancelada = true where id = current_setting('pruebas.sesion')::bigint;
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+select pg_temp.comprobar(public.reservar_plaza(current_setting('pruebas.sesion')::bigint) = 'cancelada', 'no se reserva una clase cancelada');
+
+-- Límite de 5 reservas pendientes por persona y negocio.
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select pg_temp.comprobar(
+  (select array_agg(public.reservar_cita(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte caballero'), pg_temp.a_las(h)) order by h)
+     from unnest(array['16:00', '16:30', '17:00', '17:30', '18:00', '18:30']) as h)
+  = array['ok', 'ok', 'ok', 'ok', 'ok', 'limite'],
+  'nadie acapara la agenda: como mucho 5 reservas pendientes por negocio');
+
+-- Generar sesiones: solo el dueño y solo en su negocio.
+select pg_temp.como('00000000-0000-4000-8000-0000000000a1');
+do $$ begin
+  perform public.generar_sesiones(14, 'a9e1c1a0-0000-4000-8000-000000000004');
+  raise exception 'FALLA: se han generado sesiones de un negocio ajeno';
+exception when raise_exception then
+  if sqlerrm like 'FALLA%' then raise; end if;
+  raise notice 'ok: nadie genera sesiones de un negocio que no es suyo';
+end $$;
+
 reset role;
 \warn 'Todas las pruebas de la base de datos han pasado.'

@@ -120,3 +120,46 @@ export type EstadoFormulario = {
   errores?: Record<string, string>;
   valores?: Record<string, string>;
 };
+
+/** Un hueco libre para una cita. */
+export type Hueco = { empieza: string; recurso_id: number; recurso: string };
+
+/** Una sesión de clase con sus plazas (función sesiones_con_plazas). */
+export type SesionConPlazas = {
+  id: number;
+  empieza: string;
+  duracion_min: number;
+  aforo: number;
+  ocupadas: number;
+  servicio_id: number;
+  servicio: string;
+  recurso: string;
+  /** true si quien consulta ya tiene plaza */
+  reservada: boolean;
+};
+
+export type EstadoReserva = "confirmada" | "cancelada";
+
+/** Una reserva tal como la ve su cliente en «Mis reservas». */
+export type MiReserva = {
+  id: number;
+  empieza: string;
+  termina: string;
+  estado: EstadoReserva;
+  negocio: { nombre: string; slug: string; zona_horaria: string } | null;
+  servicio: { nombre: string } | null;
+  recurso: { nombre: string } | null;
+};
+
+/** Una reserva en la agenda del equipo. */
+export type ReservaAgenda = {
+  id: number;
+  empieza: string;
+  termina: string;
+  estado: EstadoReserva;
+  origen: string;
+  sesion_id: number | null;
+  servicio: { nombre: string } | null;
+  recurso: { nombre: string } | null;
+  cliente: { nombre: string; email: string; telefono: string } | null;
+};

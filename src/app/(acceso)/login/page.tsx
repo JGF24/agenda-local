@@ -14,7 +14,9 @@ export default function PaginaLogin() {
         <Suspense fallback={null}>
           <AvisoDeEnlace />
         </Suspense>
-        <FormularioLogin />
+        <Suspense fallback={null}>
+          <FormularioLogin />
+        </Suspense>
       </div>
       <p className="mt-6 text-sm text-suave">
         ¿Aún no tienes cuenta?{" "}

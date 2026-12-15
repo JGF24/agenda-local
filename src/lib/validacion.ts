@@ -58,3 +58,18 @@ export function erroresPorCampo(error: z.ZodError): Record<string, string> {
   }
   return salida;
 }
+
+const id = z.coerce.number().int().positive();
+
+/** Reservar una cita: el servicio, el hueco (instante exacto) y, si se eligió, el profesional. */
+export const esquemaCita = z.object({
+  slug,
+  servicio: id,
+  empieza: z.iso.datetime({ offset: true }),
+  // "" significa «con quien esté libre»
+  recurso: z.union([z.literal("").transform(() => null), id]),
+});
+
+export const esquemaPlaza = z.object({ slug, sesion: id });
+
+export const esquemaCancelar = z.object({ reserva: id });

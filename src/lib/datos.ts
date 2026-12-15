@@ -1,7 +1,8 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_CLAVE, SUPABASE_URL, supabaseConfigurado } from "./supabase/config";
-import type { FichaNegocio, NegocioResumen, Recurso, Servicio, Tramo } from "./tipos";
+import { crearClienteServidor } from "./supabase/servidor";
+import type { FichaNegocio, Hueco, MiReserva, NegocioResumen, Recurso, ReservaAgenda, Servicio, SesionConPlazas, Tramo } from "./tipos";
 
 /**
  * Cliente sin sesión, para lo público (el directorio y la web de cada negocio).
@@ -68,4 +69,55 @@ export async function fichaNegocio(slug: string): Promise<FichaNegocio | null> {
     recursos: (recursos.data ?? []) as Recurso[],
     horario: (horario.data ?? []) as Tramo[],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Reservas. Estas consultas van con la sesión del visitante (si la tiene), así
+// que la base de datos aplica sus reglas: cada uno ve lo que le toca.
+// ---------------------------------------------------------------------------
+
+/** Huecos libres de un servicio de cita en un día «AAAA-MM-DD». */
+export async function huecosLibres(servicio: number, dia: string): Promise<Hueco[]> {
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("huecos_libres", { p_servicio: servicio, p_dia: dia });
+  if (error) throw new Error(`No se han podido leer los huecos: ${error.message}`);
+  return (data ?? []) as Hueco[];
+}
+
+/** Próximas sesiones de clase de un negocio con sus plazas. */
+export async function sesionesConPlazas(negocio: string, dias = 7): Promise<SesionConPlazas[]> {
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("sesiones_con_plazas", { p_negocio: negocio, p_dias: dias });
+  if (error) throw new Error(`No se han podido leer las clases: ${error.message}`);
+  return (data ?? []) as SesionConPlazas[];
+}
+
+/** Las reservas de quien ha iniciado sesión, en todos sus negocios: las próximas y las de los últimos 30 días. */
+export async function misReservas(usuario: string): Promise<MiReserva[]> {
+  const supabase = await crearClienteServidor();
+  const desde = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+  const { data, error } = await supabase
+    .from("reservas")
+    .select("id, empieza, termina, estado, negocio:negocios(nombre, slug, zona_horaria), servicio:servicios(nombre), recurso:recursos(nombre)")
+    .eq("cliente_id", usuario)
+    .gte("empieza", desde)
+    .order("empieza");
+  if (error) throw new Error(`No se han podido leer tus reservas: ${error.message}`);
+  return (data ?? []) as unknown as MiReserva[];
+}
+
+/** Reservas de un negocio entre dos instantes (la agenda del equipo). */
+export async function agendaNegocio(negocio: string, desde: string, hasta: string): Promise<ReservaAgenda[]> {
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase
+    .from("reservas")
+    .select(
+      "id, empieza, termina, estado, origen, sesion_id, servicio:servicios(nombre), recurso:recursos(nombre), cliente:perfiles(nombre, email, telefono)",
+    )
+    .eq("negocio_id", negocio)
+    .gte("empieza", desde)
+    .lt("empieza", hasta)
+    .order("empieza");
+  if (error) throw new Error(`No se ha podido leer la agenda: ${error.message}`);
+  return (data ?? []) as unknown as ReservaAgenda[];
 }

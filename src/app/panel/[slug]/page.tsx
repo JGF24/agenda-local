@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Resumen del negocio" };
 
 /**
  * Resumen de un negocio para su equipo. De momento enseña lo que hay dado de
- * alta; la agenda, los clientes y las estadísticas llegan con sus módulos.
+ * alta y lleva a la agenda; los clientes y las estadísticas llegan con sus módulos.
  */
 export default async function ResumenNegocio({ params }: PageProps<"/panel/[slug]">) {
   const { slug } = await params;
@@ -73,7 +73,10 @@ export default async function ResumenNegocio({ params }: PageProps<"/panel/[slug
         )}
       </Tarjeta>
 
-      <div className="mt-6">
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link href={`/panel/${negocio.slug}/agenda`} className={ESTILO_BOTON.principal}>
+          Ver la agenda de hoy
+        </Link>
         <Link href="/panel" className={ESTILO_BOTON.secundario}>
           Volver a mis negocios
         </Link>

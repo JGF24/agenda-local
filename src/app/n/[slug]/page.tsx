@@ -1,37 +1,15 @@
 import type { Metadata } from "next";
-import { Fraunces } from "next/font/google";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense, type CSSProperties, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { BotonReservar, MarcoNegocio } from "@/components/marco-negocio";
 import { fichaNegocio } from "@/lib/datos";
 import { abiertoAhora, agrupar, duracion, horaCorta, precioServicio } from "@/lib/formato";
-import { DIAS_SEMANA, NOMBRE_SECTOR, type FichaNegocio, type Tema } from "@/lib/tipos";
+import { DIAS_SEMANA, NOMBRE_SECTOR, type FichaNegocio } from "@/lib/tipos";
 
 /**
- * Web pública de un negocio: /n/<slug>. Se pinta con los colores de su «tema»
- * (variables CSS --n-*), así que cada negocio tiene su aspecto propio.
+ * Web pública de un negocio: /n/<slug>, con sus colores (ver MarcoNegocio).
  * Los datos se leen en cada visita: un cambio en el panel se ve al momento.
  */
-
-const fraunces = Fraunces({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-fraunces" });
-
-const TEMA_POR_DEFECTO: Tema = {
-  primario: "#7c6cf2",
-  acento: "#fbbf24",
-  fondo: "#ffffff",
-  superficie: "#f7f7f8",
-  texto: "#1c1c22",
-  suave: "#5f5f6b",
-  borde: "#e4e4e9",
-  textoSobrePrimario: "#ffffff",
-  fuenteTitulos: "display",
-};
-
-const FUENTE: Record<Tema["fuenteTitulos"], string> = {
-  fraunces: "var(--font-fraunces), Georgia, serif",
-  serif: "Georgia, 'Times New Roman', serif",
-  display: "var(--font-titulo), var(--font-geist-sans), sans-serif",
-};
 
 export async function generateMetadata({ params }: PageProps<"/n/[slug]">): Promise<Metadata> {
   const negocio = await fichaNegocio((await params).slug);
@@ -51,49 +29,10 @@ async function WebNegocio({ params }: { params: PageProps<"/n/[slug]">["params"]
   const negocio = await fichaNegocio((await params).slug);
   if (!negocio) notFound();
 
-  const tema: Tema = { ...TEMA_POR_DEFECTO, ...negocio.tema };
-  const estilo = {
-    "--n-primario": tema.primario,
-    "--n-acento": tema.acento,
-    "--n-fondo": tema.fondo,
-    "--n-superficie": tema.superficie,
-    "--n-texto": tema.texto,
-    "--n-suave": tema.suave,
-    "--n-borde": tema.borde,
-    "--n-sobre-primario": tema.textoSobrePrimario,
-    "--n-titulos": FUENTE[tema.fuenteTitulos] ?? FUENTE.display,
-    colorScheme: esOscuro(tema.fondo) ? "dark" : "light",
-  } as CSSProperties;
-
   return (
-    <div style={estilo} className={`${fraunces.variable} flex min-h-screen flex-1 flex-col bg-[var(--n-fondo)] text-[var(--n-texto)]`}>
-      <Cabecera negocio={negocio} />
-      <main className="flex-1">
-        <Portada negocio={negocio} />
-        <Servicios negocio={negocio} />
-        <Sobre negocio={negocio} />
-        <Opiniones negocio={negocio} />
-        <Horario negocio={negocio} />
-        <Preguntas negocio={negocio} />
-      </main>
-      <footer className="border-t border-[var(--n-borde)] px-4 py-8 text-center text-sm text-[var(--n-suave)]">
-        {negocio.demo ? <p>{negocio.nombre} es un negocio ficticio, creado para la demostración.</p> : null}
-        <p className="mt-1">
-          Web y reservas con{" "}
-          <Link href="/" className="font-semibold underline-offset-2 hover:underline">
-            Agenda Local
-          </Link>
-        </p>
-      </footer>
-    </div>
-  );
-}
-
-function Cabecera({ negocio }: { negocio: FichaNegocio }) {
-  return (
-    <header className="sticky top-0 z-10 border-b border-[var(--n-borde)] bg-[var(--n-fondo)]/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4">
-        <span className="font-[family-name:var(--n-titulos)] text-xl font-bold">{negocio.nombre}</span>
+    <MarcoNegocio
+      negocio={negocio}
+      navegacion={
         <nav aria-label="Secciones" className="hidden gap-5 text-sm text-[var(--n-suave)] sm:flex">
           <a href="#servicios" className="hover:text-[var(--n-texto)]">
             {negocio.contenido.textosServicios?.titulo ?? "Servicios"}
@@ -102,24 +41,15 @@ function Cabecera({ negocio }: { negocio: FichaNegocio }) {
             Horario y contacto
           </a>
         </nav>
-        <BotonReservar negocio={negocio} pequeno />
-      </div>
-    </header>
-  );
-}
-
-/** Las reservas online llegan con el módulo de reservas. Mientras, el botón lleva al contacto. */
-function BotonReservar({ negocio, pequeno = false }: { negocio: FichaNegocio; pequeno?: boolean }) {
-  const texto = negocio.contenido.hero?.cta ?? "Reservar";
-  return (
-    <a
-      href="#horario"
-      className={`inline-flex items-center justify-center rounded-full bg-[var(--n-primario)] font-semibold text-[var(--n-sobre-primario)] transition hover:opacity-90 ${
-        pequeno ? "px-4 py-2 text-sm" : "px-6 py-3"
-      }`}
+      }
     >
-      {texto}
-    </a>
+      <Portada negocio={negocio} />
+      <Servicios negocio={negocio} />
+      <Sobre negocio={negocio} />
+      <Opiniones negocio={negocio} />
+      <Horario negocio={negocio} />
+      <Preguntas negocio={negocio} />
+    </MarcoNegocio>
   );
 }
 
@@ -297,7 +227,9 @@ function Horario({ negocio }: { negocio: FichaNegocio }) {
             <div className="rounded-2xl border border-[var(--n-borde)] p-5">
               <h3 className="font-[family-name:var(--n-titulos)] text-xl font-bold">{negocio.contenido.reserva.titulo}</h3>
               <p className="mt-2 text-[var(--n-suave)]">{negocio.contenido.reserva.texto}</p>
-              <p className="mt-3 text-sm text-[var(--n-suave)]">La reserva online estará disponible muy pronto. Mientras, escríbenos o llámanos.</p>
+              <div className="mt-4">
+                <BotonReservar negocio={negocio} pequeno />
+              </div>
             </div>
           ) : null}
           <dl className="space-y-2">
@@ -342,13 +274,4 @@ function Preguntas({ negocio }: { negocio: FichaNegocio }) {
       </div>
     </Seccion>
   );
-}
-
-/** Un color de fondo #rrggbb es oscuro si su luminosidad es baja (para el color-scheme del navegador). */
-function esOscuro(hex: string): boolean {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return false;
-  const n = parseInt(m[1], 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
 }
