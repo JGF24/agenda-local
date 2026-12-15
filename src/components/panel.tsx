@@ -187,7 +187,7 @@ const PESTANAS: { clave: PestanaNegocio; texto: string; ruta: string; soloDuenio
 /** Pestañas de un negocio en el panel. Las de gestión solo las ve el dueño. */
 export function PestanasNegocio({ slug, actual, esDuenio }: { slug: string; actual: PestanaNegocio; esDuenio: boolean }) {
   return (
-    <nav aria-label="Secciones del negocio" className="-mt-2 mb-6 flex gap-1 overflow-x-auto border-b border-borde">
+    <nav aria-label="Secciones del negocio" className="-mt-2 mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-borde">
       {PESTANAS.filter((p) => esDuenio || !p.soloDuenio).map((p) => (
         <Link
           key={p.clave}

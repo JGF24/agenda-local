@@ -37,7 +37,7 @@ export default async function Estadisticas({ params, searchParams }: PageProps<"
       ? {
           valor: PORCENTAJE.format(e.ocupacion.plazas ? e.ocupacion.ocupadas / e.ocupacion.plazas : 0),
           texto: "ocupación de las clases",
-          detalle: `${e.ocupacion.ocupadas} de ${e.ocupacion.plazas} plazas en ${e.ocupacion.sesiones} sesiones`,
+          detalle: `${e.ocupacion.ocupadas} de ${e.ocupacion.plazas} plazas en ${e.ocupacion.sesiones} ${e.ocupacion.sesiones === 1 ? "sesión" : "sesiones"}`,
         }
       : { valor: String(e.proximas), texto: "reservas en los próximos 7 días", detalle: "lo que ya tienes en la agenda" },
   ];
