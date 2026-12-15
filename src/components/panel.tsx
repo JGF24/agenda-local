@@ -171,11 +171,13 @@ export function AvisoSoloLectura() {
   );
 }
 
-export type PestanaNegocio = "resumen" | "agenda" | "servicios" | "horario" | "equipo" | "datos";
+export type PestanaNegocio = "resumen" | "agenda" | "clientes" | "estadisticas" | "servicios" | "horario" | "equipo" | "datos";
 
 const PESTANAS: { clave: PestanaNegocio; texto: string; ruta: string; soloDuenio: boolean }[] = [
   { clave: "resumen", texto: "Resumen", ruta: "", soloDuenio: false },
   { clave: "agenda", texto: "Agenda", ruta: "/agenda", soloDuenio: false },
+  { clave: "clientes", texto: "Clientes", ruta: "/clientes", soloDuenio: false },
+  { clave: "estadisticas", texto: "Estadísticas", ruta: "/estadisticas", soloDuenio: true },
   { clave: "servicios", texto: "Servicios", ruta: "/servicios", soloDuenio: true },
   { clave: "horario", texto: "Horario", ruta: "/horario", soloDuenio: true },
   { clave: "equipo", texto: "Equipo", ruta: "/equipo", soloDuenio: true },

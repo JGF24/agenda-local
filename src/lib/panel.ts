@@ -1,6 +1,6 @@
 import "server-only";
 import { crearClienteServidor } from "./supabase/servidor";
-import type { ClaseSemanal, MiembroEquipo, Negocio, RecursoPanel, ServicioPanel, TramoPanel } from "./tipos";
+import type { ClaseSemanal, ClienteNegocio, EstadisticasNegocio, MiembroEquipo, Negocio, RecursoPanel, ServicioPanel, TramoPanel } from "./tipos";
 
 /**
  * Lecturas del panel de gestión. Van con la sesión del dueño, así que la base
@@ -76,4 +76,24 @@ export async function datosDelNegocio(negocio: string) {
     .single();
   if (error) throw new Error(`No se han podido leer los datos del negocio: ${error.message}`);
   return data as Pick<Negocio, "nombre" | "descripcion" | "ciudad" | "direccion" | "telefono" | "email" | "publicado">;
+}
+
+/** Clientes del negocio con sus visitas. La base de datos exige ser del equipo. */
+export async function clientesDelNegocio(negocio: string): Promise<ClienteNegocio[]> {
+  const supabase = await crearClienteServidor();
+  const datos = comprobar(await supabase.rpc("clientes_negocio", { p_negocio: negocio }), "los clientes") as ClienteNegocio[];
+  return datos.map((c) => ({ ...c, facturado: Number(c.facturado) }));
+}
+
+/** Estadísticas de los últimos `dias` días. La base de datos exige ser el dueño. */
+export async function estadisticasDelNegocio(negocio: string, dias: number): Promise<EstadisticasNegocio> {
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("estadisticas_negocio", { p_negocio: negocio, p_dias: dias });
+  if (error) throw new Error(`No se han podido leer las estadísticas: ${error.message}`);
+  const e = data as EstadisticasNegocio;
+  return {
+    ...e,
+    facturado: Number(e.facturado),
+    por_servicio: e.por_servicio.map((s) => ({ ...s, facturado: Number(s.facturado) })),
+  };
 }

@@ -431,5 +431,59 @@ select pg_temp.comprobar(
   not exists (select 1 from public.sesiones_con_plazas('a9e1c1a0-0000-4000-8000-000000000004', 31) where servicio = 'Pilates'),
   'las clases de un servicio desactivado no salen en la web');
 
+-- ---------------------------------------------------------------------------
+-- Clientes y estadísticas
+-- ---------------------------------------------------------------------------
+-- Carla vino ayer a Lúa Estudio (28 €) y canceló otra de anteayer. Las reservas
+-- pasadas no se pueden hacer desde la web, así que se meten directamente.
+reset role;
+insert into public.reservas (negocio_id, servicio_id, cliente_id, recurso_id, empieza, termina, estado)
+select current_setting('pruebas.lua')::uuid, pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'),
+       '00000000-0000-4000-8000-0000000000c3', pg_temp.recurso(current_setting('pruebas.lua'), 'Uxía'),
+       date_trunc('hour', now()) - interval '1 day' + o, date_trunc('hour', now()) - interval '1 day' + o + interval '45 minutes', e::public.estado_reserva
+  from (values (interval '0', 'confirmada'), (interval '-1 day', 'cancelada')) as v (o, e);
+
+select pg_temp.como('00000000-0000-4000-8000-0000000000b2');
+select pg_temp.comprobar(
+  (select visitas = 1 and proximas >= 1 and canceladas >= 1 and facturado = 28 and email = 'carla@ejemplo.com' and ultima_visita < now()
+     from public.clientes_negocio(current_setting('pruebas.lua')::uuid) where nombre = 'Carla Clienta'),
+  'el equipo ve a cada cliente con sus visitas, próximas citas y lo facturado');
+select pg_temp.comprobar(
+  not exists (select 1 from public.clientes_negocio(current_setting('pruebas.lua')::uuid) where nombre = 'Bea Empleada'),
+  'en la lista de clientes no sale el equipo');
+do $$ begin
+  perform public.estadisticas_negocio(current_setting('pruebas.lua')::uuid, 30);
+  raise exception 'FALLA: un empleado ha visto las estadísticas';
+exception when insufficient_privilege then
+  raise notice 'ok: las estadísticas (con lo facturado) solo las ve el dueño';
+end $$;
+
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+do $$ begin
+  perform public.clientes_negocio(current_setting('pruebas.lua')::uuid);
+  raise exception 'FALLA: alguien de fuera ha visto los clientes de un negocio';
+exception when insufficient_privilege then
+  raise notice 'ok: nadie de fuera ve los clientes de un negocio';
+end $$;
+
+reset role;
+insert into public.miembros (negocio_id, usuario_id, rol)
+values (current_setting('pruebas.lua')::uuid, '00000000-0000-4000-8000-0000000000a1', 'duenio');
+select pg_temp.como('00000000-0000-4000-8000-0000000000a1');
+select set_config('pruebas.estadisticas', public.estadisticas_negocio(current_setting('pruebas.lua')::uuid, 30)::text, false);
+select pg_temp.comprobar(
+  (select (e ->> 'reservas')::int >= 1 and (e ->> 'canceladas')::int = 1 and (e ->> 'facturado')::numeric = 28
+          and (e ->> 'clientes_activos')::int = 1 and (e ->> 'reservas')::int = 1
+     from (select current_setting('pruebas.estadisticas')::jsonb as e) x),
+  'las estadísticas cuentan reservas, cancelaciones, lo facturado y los clientes');
+select pg_temp.comprobar(
+  (select jsonb_array_length(e -> 'por_dia') = 30 and jsonb_array_length(e -> 'por_dia_semana') = 7
+          and (e -> 'por_servicio' -> 0 ->> 'nombre') is not null and (e -> 'por_profesional' -> 0 ->> 'nombre') is not null
+     from (select current_setting('pruebas.estadisticas')::jsonb as e) x),
+  'las estadísticas traen la serie diaria completa y el reparto por servicio, profesional y día');
+select pg_temp.comprobar(
+  jsonb_array_length(public.estadisticas_negocio(current_setting('pruebas.lua')::uuid, 9999) -> 'por_dia') = 365,
+  'el periodo de las estadísticas se limita a un año');
+
 reset role;
 \warn 'Todas las pruebas de la base de datos han pasado.'

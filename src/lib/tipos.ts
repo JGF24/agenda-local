@@ -187,3 +187,37 @@ export const NOMBRE_TIPO_RECURSO: Record<TipoRecurso, string> = {
   sala: "Sala",
   elevador: "Elevador",
 };
+
+/** Un cliente del negocio con el resumen de sus reservas (función clientes_negocio). */
+export type ClienteNegocio = {
+  usuario_id: string;
+  nombre: string;
+  email: string;
+  telefono: string;
+  cliente_desde: string;
+  visitas: number;
+  proximas: number;
+  canceladas: number;
+  ultima_visita: string | null;
+  proxima_cita: string | null;
+  /** Suma del precio de las visitas ya pasadas (estimación, sin cobros reales). */
+  facturado: number;
+};
+
+/** Cifras de un periodo (función estadisticas_negocio). Fechas «AAAA-MM-DD» en la zona del negocio. */
+export type EstadisticasNegocio = {
+  dias: number;
+  desde: string;
+  hasta: string;
+  reservas: number;
+  canceladas: number;
+  facturado: number;
+  clientes_activos: number;
+  clientes_nuevos: number;
+  proximas: number;
+  ocupacion: { sesiones: number; plazas: number; ocupadas: number };
+  por_dia: { fecha: string; reservas: number }[];
+  por_servicio: { nombre: string; reservas: number; facturado: number }[];
+  por_profesional: { nombre: string; reservas: number }[];
+  por_dia_semana: { dia: number; reservas: number }[];
+};
