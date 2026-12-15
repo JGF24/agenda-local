@@ -1,6 +1,6 @@
 # Agenda Local
 
-> **English:** A multi-business platform for local businesses (hair salons, clinics, restaurants, gyms): each business gets its own themed public website, online bookings, payments, a staff panel and an AI assistant. Built with Next.js 16, TypeScript, Supabase (row-level security for tenant isolation) and Stripe, deployed on Cloudflare. The demo uses four fictional businesses. Work in progress; the rest of this README is in Spanish.
+> **English:** A multi-business platform for local businesses (hair salons, clinics, car repair shops, gyms): each business gets its own themed public website, online bookings, payments, a staff panel and an AI assistant. Built with Next.js 16, TypeScript, Supabase (row-level security for tenant isolation) and Stripe, deployed on Cloudflare. The demo uses four fictional businesses. Work in progress; the rest of this README is in Spanish.
 
 Una sola aplicación para muchos negocios locales. Cada negocio tiene su **web propia** con sus colores, su catálogo y su horario, y (según se vayan terminando los módulos) **reservas online**, **cobros**, **panel del negocio** y **asistente con IA**.
 
@@ -13,7 +13,7 @@ Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de
 | Base multi-negocio: cuentas, negocios, papeles (dueño, equipo, cliente) y seguridad por filas | ✅ Hecho |
 | Web pública de cada negocio (`/n/<negocio>`) con su tema, catálogo, equipo, horario y «abierto ahora» | ✅ Hecho |
 | Panel: mis negocios, crear un negocio, resumen | ✅ Primera versión |
-| Reservas: citas con profesional, plazas en clases y mesas por franja, sin pasarse del aforo | ⏳ Siguiente |
+| Reservas: citas con un profesional o un elevador del taller y plazas en clases, sin pasarse del aforo | ⏳ Siguiente |
 | Panel del negocio: agenda del día, clientes, catálogo, horario y equipo editables, estadísticas | ⏳ |
 | Cobros con Stripe (modo prueba) | ⏳ |
 | Asistente con IA en la web de cada negocio (y WhatsApp con el simulador) | ⏳ |
@@ -21,13 +21,13 @@ Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de
 
 ## Negocios de la demo
 
-Todos son ficticios y salen de [webs-negocio](https://github.com/JGF24/webs-negocio) y de Forja Gestión:
+Todos son ficticios. Lúa Estudio y FisioMar salen de [webs-negocio](https://github.com/JGF24/webs-negocio) y Forja Gym de Forja Gestión:
 
 | Negocio | Sector | Cómo reserva |
 |---|---|---|
 | Lúa Estudio | Peluquería | Cita con un profesional (Uxía, Brais o Noa) |
 | FisioMar | Fisioterapia | Cita con un fisioterapeuta |
-| Casa Breogán | Restaurante | Mesa por franja (comedor, terraza o reservado) |
+| Talleres Rodas | Taller mecánico | Cita para el coche: ocupa un elevador lo que dura el trabajo |
 | Forja Gym | Gimnasio | Plaza en una clase con aforo |
 
 ## Cómo está hecho
@@ -41,11 +41,11 @@ Todos son ficticios y salen de [webs-negocio](https://github.com/JGF24/webs-nego
 
 Aunque alguien se salte la web y llame a la base de datos directamente, no puede leer ni tocar datos de otro negocio. Se comprueba con las pruebas de `supabase/pruebas/rls.sql`.
 
-**Un solo motor de reservas para tres formas de reservar** (`tipo_reserva`): `cita` (una persona con un profesional), `clase` (plazas en una sesión con aforo) y `mesa` (comensales en una franja). Lo que se reserva junto al servicio es un **recurso**: un profesional, una sala o una mesa.
+**Un solo motor de reservas para dos formas de reservar** (`tipo_reserva`): `cita` (con un profesional o un recurso, lo que dura el servicio) y `clase` (plazas en una sesión con aforo). Lo que se reserva junto al servicio es un **recurso**: un profesional, una sala o un elevador del taller.
 
 | Archivo o carpeta | Para qué sirve |
 |---|---|
-| `supabase/migrations/` | Tablas, papeles, funciones y reglas de seguridad. La segunda migración carga los negocios de la demo. |
+| `supabase/migrations/` | Tablas, papeles, funciones y reglas de seguridad. La segunda migración carga los negocios de la demo; la de talleres cambia el restaurante de la demo por un taller. |
 | `supabase/pruebas/` | Pruebas de la base de datos (reglas de seguridad y funciones) y lo mínimo de Supabase para ejecutarlas en un PostgreSQL normal. |
 | `src/proxy.ts` | Se ejecuta antes de cada página: renueva la sesión y hace las redirecciones rápidas. |
 | `src/lib/auth.ts` | Quién ha iniciado sesión, sus negocios y su papel en cada uno (`exigirUsuario`, `misNegocios`, `exigirPapel`). |

@@ -32,7 +32,7 @@ export default async function ResumenNegocio({ params }: PageProps<"/panel/[slug
 
   const cifras = [
     { valor: servicios, texto: "servicios en el catálogo" },
-    { valor: equipo, texto: "profesionales, salas o mesas" },
+    { valor: equipo, texto: "profesionales, salas o elevadores" },
     { valor: clientes, texto: "clientes" },
     { valor: tramos, texto: "tramos de horario" },
   ];

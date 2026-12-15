@@ -4,13 +4,14 @@ export const ROLES = ["duenio", "empleado", "cliente"] as const;
 /** Papel de una persona dentro de un negocio. */
 export type Rol = (typeof ROLES)[number];
 
-export const SECTORES = ["peluqueria", "fisioterapia", "restaurante", "gimnasio", "otro"] as const;
+export const SECTORES = ["peluqueria", "fisioterapia", "taller", "gimnasio", "otro"] as const;
 export type Sector = (typeof SECTORES)[number];
 
-/** cita: con un profesional · clase: plazas con aforo · mesa: comensales en una franja */
-export type TipoReserva = "cita" | "clase" | "mesa";
+/** cita: con un profesional o un recurso (p. ej. un elevador del taller) · clase: plazas con aforo */
+export type TipoReserva = "cita" | "clase";
 
-export type TipoRecurso = "profesional" | "sala" | "mesa";
+/** profesional: una persona del equipo · sala: un espacio con aforo · elevador: un puesto del taller */
+export type TipoRecurso = "profesional" | "sala" | "elevador";
 
 export type Perfil = {
   id: string;
@@ -105,7 +106,7 @@ export const NOMBRE_ROL: Record<Rol, string> = {
 export const NOMBRE_SECTOR: Record<Sector, string> = {
   peluqueria: "Peluquería",
   fisioterapia: "Fisioterapia",
-  restaurante: "Restaurante",
+  taller: "Taller mecánico",
   gimnasio: "Gimnasio",
   otro: "Otro",
 };
