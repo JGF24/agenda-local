@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PestanasNegocio } from "@/components/panel";
 import { EtiquetaRol, ESTILO_BOTON, Tarjeta, Titulo } from "@/components/ui";
 import { EQUIPO, exigirPapel } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
@@ -9,7 +10,7 @@ export const metadata: Metadata = { title: "Resumen del negocio" };
 
 /**
  * Resumen de un negocio para su equipo. De momento enseña lo que hay dado de
- * alta y lleva a la agenda; los clientes y las estadísticas llegan con sus módulos.
+ * alta y lleva a cada sección; los clientes y las estadísticas llegan con sus módulos.
  */
 export default async function ResumenNegocio({ params }: PageProps<"/panel/[slug]">) {
   const { slug } = await params;
@@ -48,6 +49,7 @@ export default async function ResumenNegocio({ params }: PageProps<"/panel/[slug
       >
         {negocio.nombre}
       </Titulo>
+      <PestanasNegocio slug={slug} actual="resumen" esDuenio={negocio.rol === "duenio"} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cifras.map((c) => (
@@ -69,7 +71,28 @@ export default async function ResumenNegocio({ params }: PageProps<"/panel/[slug
             .
           </p>
         ) : (
-          <p className="mt-2 text-suave">Aún no está publicada. Podrás publicarla cuando tenga catálogo y horario.</p>
+          <p className="mt-2 text-suave">
+            Aún no está publicada.{" "}
+            {negocio.rol === "duenio" ? (
+              <>
+                Añade tus{" "}
+                <Link href={`/panel/${negocio.slug}/servicios`} className="font-semibold text-marca hover:underline">
+                  servicios
+                </Link>{" "}
+                y tu{" "}
+                <Link href={`/panel/${negocio.slug}/horario`} className="font-semibold text-marca hover:underline">
+                  horario
+                </Link>
+                , y publícala desde{" "}
+                <Link href={`/panel/${negocio.slug}/datos`} className="font-semibold text-marca hover:underline">
+                  Datos y web
+                </Link>
+                .
+              </>
+            ) : (
+              "La publicará el dueño cuando tenga catálogo y horario."
+            )}
+          </p>
         )}
       </Tarjeta>
 

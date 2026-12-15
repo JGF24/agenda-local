@@ -163,3 +163,27 @@ export type ReservaAgenda = {
   recurso: { nombre: string } | null;
   cliente: { nombre: string; email: string; telefono: string } | null;
 };
+
+// ---------------------------------------------------------------------------
+// Panel del negocio
+// ---------------------------------------------------------------------------
+
+/** Un servicio tal como lo edita el dueño (también los desactivados). */
+export type ServicioPanel = Servicio & { activo: boolean };
+
+/** Un profesional, sala o elevador tal como lo edita el dueño, con los servicios que hace. */
+export type RecursoPanel = Recurso & { activo: boolean; servicios: number[] };
+
+export type TramoPanel = Tramo & { id: number };
+
+/** Una clase del horario semanal tipo. */
+export type ClaseSemanal = { id: number; servicio_id: number; recurso_id: number | null; dia_semana: number; hora: string };
+
+/** Una persona del equipo (dueño o empleado). */
+export type MiembroEquipo = { usuario_id: string; rol: Rol; activo: boolean; perfil: { nombre: string; email: string; telefono: string } | null };
+
+export const NOMBRE_TIPO_RECURSO: Record<TipoRecurso, string> = {
+  profesional: "Profesional",
+  sala: "Sala",
+  elevador: "Elevador",
+};

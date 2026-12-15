@@ -73,3 +73,72 @@ export const esquemaCita = z.object({
 export const esquemaPlaza = z.object({ slug, sesion: id });
 
 export const esquemaCancelar = z.object({ reserva: id });
+
+// ---------------------------------------------------------------------------
+// Panel del negocio
+// ---------------------------------------------------------------------------
+
+/** Casilla de un formulario: viene "on" si está marcada y no viene si no. */
+const casilla = z.preprocess((v) => v === "on" || v === "true", z.boolean());
+/** Número opcional: un campo vacío es null. */
+const numeroOpcional = (esquema: z.ZodNumber) => z.preprocess((v) => (v === "" || v === null || v === undefined ? null : v), z.coerce.number().pipe(esquema).nullable());
+const texto = (max: number) => z.string().trim().max(max, `Máximo ${max} caracteres`);
+/** Hora «HH:MM» (los <input type="time"> la mandan así). */
+const horaDelDia = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Escribe una hora válida");
+const diaDeLaSemana = z.coerce.number().int().min(1, "Elige un día").max(7, "Elige un día");
+
+export const esquemaServicio = z
+  .object({
+    id: z.union([z.literal("").transform(() => null), id]),
+    nombre: z.string().trim().min(1, "Escribe el nombre").max(80, "Máximo 80 caracteres"),
+    categoria: texto(60),
+    descripcion: texto(300),
+    precio: numeroOpcional(z.number().min(0, "El precio no puede ser negativo").max(999999, "Precio demasiado alto")),
+    precio_texto: texto(40),
+    duracion_min: numeroOpcional(z.number().int("Minutos enteros").min(5, "Mínimo 5 minutos").max(600, "Máximo 600 minutos")),
+    tipo: z.enum(["cita", "clase"], "Elige cómo se reserva"),
+    aforo: z.coerce.number().int("Un número entero").min(1, "Mínimo 1").max(100, "Máximo 100"),
+    reservable: casilla,
+    activo: casilla,
+  })
+  .transform((s) => ({ ...s, aforo: s.tipo === "cita" ? 1 : s.aforo }));
+
+export const esquemaTramo = z
+  .object({ dia_semana: diaDeLaSemana, abre: horaDelDia, cierra: horaDelDia })
+  .refine((t) => t.cierra > t.abre, { path: ["cierra"], message: "Tiene que cerrar después de abrir" });
+
+export const esquemaClase = z.object({
+  servicio: id,
+  dia_semana: diaDeLaSemana,
+  hora: horaDelDia,
+  recurso: z.union([z.literal("").transform(() => null), id]),
+});
+
+export const esquemaRecurso = z.object({
+  id: z.union([z.literal("").transform(() => null), id]),
+  tipo: z.enum(["profesional", "sala", "elevador"], "Elige el tipo"),
+  nombre: z.string().trim().min(1, "Escribe el nombre").max(80, "Máximo 80 caracteres"),
+  descripcion: texto(160),
+  capacidad: z.coerce.number().int("Un número entero").min(1, "Mínimo 1").max(100, "Máximo 100"),
+  activo: casilla,
+});
+
+/** Los servicios que hace un recurso (casillas con name="servicios"). */
+export const esquemaAsignacion = z.object({ recurso: id, servicios: z.array(id).max(200) });
+
+export const esquemaEmpleado = z.object({ email });
+
+export const esquemaMiembro = z.object({ usuario: z.uuid() });
+
+export const esquemaDatosNegocio = z.object({
+  nombre: z.string().trim().min(2, "Escribe el nombre del negocio").max(80, "Máximo 80 caracteres"),
+  descripcion: texto(300),
+  ciudad: texto(60),
+  direccion: texto(160),
+  telefono,
+  email: z.union([z.literal(""), email]),
+  publicado: casilla,
+});
+
+/** Un id suelto que llega en un formulario (para borrar o desactivar algo). */
+export const esquemaId = z.object({ id });

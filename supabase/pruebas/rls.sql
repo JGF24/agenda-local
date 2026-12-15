@@ -35,9 +35,18 @@ select set_config('pruebas.negocio', public.crear_negocio('Barbería Ana', 'barb
 select pg_temp.comprobar(public.mi_rol_en(current_setting('pruebas.negocio')::uuid) = 'duenio', 'quien crea un negocio queda como dueño');
 select pg_temp.comprobar((select count(*) from public.negocios where slug = 'barberia-ana') = 1, 'el dueño ve su negocio aunque no esté publicado');
 
--- Ana añade a Bea como empleada y un servicio.
-insert into public.miembros (negocio_id, usuario_id, rol)
-values (current_setting('pruebas.negocio')::uuid, '00000000-0000-4000-8000-0000000000b2', 'empleado');
+-- Ana añade a Bea como empleada (por su email) y un servicio.
+select pg_temp.comprobar(public.anadir_empleado(current_setting('pruebas.negocio')::uuid, ' Bea@Ejemplo.com ') = 'ok', 'el dueño añade a su equipo a alguien registrado por su email');
+select pg_temp.comprobar(public.anadir_empleado(current_setting('pruebas.negocio')::uuid, 'bea@ejemplo.com') = 'ya_es', 'añadir dos veces a la misma persona no la duplica');
+select pg_temp.comprobar(public.anadir_empleado(current_setting('pruebas.negocio')::uuid, 'nadie@ejemplo.com') = 'no_existe', 'no se añade a quien no tiene cuenta');
+select pg_temp.comprobar(public.anadir_empleado(current_setting('pruebas.negocio')::uuid, 'ana@ejemplo.com') = 'tu_mismo', 'el dueño no se añade a sí mismo');
+do $$ begin
+  insert into public.miembros (negocio_id, usuario_id, rol)
+  values (current_setting('pruebas.negocio')::uuid, '00000000-0000-4000-8000-0000000000d4', 'empleado');
+  raise exception 'FALLA: el dueño ha metido a alguien en su negocio por su id';
+exception when insufficient_privilege then
+  raise notice 'ok: el dueño no mete a nadie en su negocio por su id (vería su perfil)';
+end $$;
 insert into public.servicios (negocio_id, nombre, precio, duracion_min)
 values (current_setting('pruebas.negocio')::uuid, 'Corte', 15, 30);
 select pg_temp.comprobar((select count(*) from public.servicios where negocio_id = current_setting('pruebas.negocio')::uuid) = 1, 'el dueño añade servicios');
@@ -151,7 +160,7 @@ create function pg_temp.a_las(p_hora text) returns timestamptz language sql as $
   select (current_setting('pruebas.martes')::date + p_hora::time) at time zone 'Europe/Madrid'
 $$;
 grant execute on all functions in schema pg_temp to anon, authenticated;
--- Bea pasa a ser del equipo de Lúa Estudio.
+-- Bea pasa a ser del equipo de Lúa Estudio (la demo no tiene dueño: se hace sin usuario).
 insert into public.miembros (negocio_id, usuario_id, rol)
 values (current_setting('pruebas.lua')::uuid, '00000000-0000-4000-8000-0000000000b2', 'empleado');
 
@@ -315,6 +324,112 @@ exception when raise_exception then
   if sqlerrm like 'FALLA%' then raise; end if;
   raise notice 'ok: nadie genera sesiones de un negocio que no es suyo';
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Panel del negocio
+-- ---------------------------------------------------------------------------
+
+-- Equipo: solo el dueño añade gente, y solo cambia el papel o si está activo.
+select pg_temp.como('00000000-0000-4000-8000-0000000000b2');
+select pg_temp.comprobar(public.anadir_empleado(current_setting('pruebas.negocio')::uuid, 'dani@ejemplo.com') = 'sin_permiso', 'un empleado no añade gente al equipo');
+select pg_temp.como('00000000-0000-4000-8000-0000000000a1');
+update public.miembros set activo = false where negocio_id = current_setting('pruebas.negocio')::uuid and usuario_id = '00000000-0000-4000-8000-0000000000b2';
+select pg_temp.comprobar(public.anadir_empleado(current_setting('pruebas.negocio')::uuid, 'bea@ejemplo.com') = 'ok', 'volver a añadir a alguien dado de baja lo reactiva');
+select pg_temp.comprobar(public.anadir_empleado(current_setting('pruebas.negocio')::uuid, 'carla@ejemplo.com') = 'ok', 'una clienta puede pasar a ser del equipo');
+select pg_temp.comprobar(public.mi_rol_en(current_setting('pruebas.negocio')::uuid) = 'duenio' and
+  (select rol from public.miembros where negocio_id = current_setting('pruebas.negocio')::uuid and usuario_id = '00000000-0000-4000-8000-0000000000c3') = 'empleado',
+  'la clienta queda como empleada');
+do $$ begin
+  update public.miembros set usuario_id = '00000000-0000-4000-8000-0000000000d4'
+   where negocio_id = current_setting('pruebas.negocio')::uuid and usuario_id = '00000000-0000-4000-8000-0000000000c3';
+  raise exception 'FALLA: el dueño ha cambiado a quién pertenece una fila de miembro';
+exception when insufficient_privilege then
+  raise notice 'ok: el dueño solo cambia el papel y el alta de sus miembros';
+end $$;
+
+-- Horario: los tramos de un día no se solapan.
+insert into public.horario_apertura (negocio_id, dia_semana, abre, cierra)
+values (current_setting('pruebas.negocio')::uuid, 1, '09:00', '14:00'), (current_setting('pruebas.negocio')::uuid, 1, '16:00', '20:00');
+do $$ begin
+  insert into public.horario_apertura (negocio_id, dia_semana, abre, cierra)
+  values (current_setting('pruebas.negocio')::uuid, 1, '13:00', '17:00');
+  raise exception 'FALLA: se han guardado dos tramos que se pisan';
+exception when exclusion_violation then
+  raise notice 'ok: dos tramos del mismo día no se pisan';
+end $$;
+insert into public.horario_apertura (negocio_id, dia_semana, abre, cierra)
+values (current_setting('pruebas.negocio')::uuid, 1, '14:00', '15:00');
+select pg_temp.comprobar((select count(*) from public.horario_apertura where negocio_id = current_setting('pruebas.negocio')::uuid) = 3,
+  'un tramo puede empezar justo cuando acaba otro');
+
+-- Lo que tiene reservas no se borra (se desactiva); lo que no, sí.
+reset role;
+do $$ begin
+  delete from public.servicios where id = pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado');
+  raise exception 'FALLA: se ha borrado un servicio con reservas';
+exception when foreign_key_violation then
+  raise notice 'ok: un servicio con reservas no se borra';
+end $$;
+do $$ begin
+  delete from public.recursos where id = pg_temp.recurso(current_setting('pruebas.lua'), 'Uxía');
+  raise exception 'FALLA: se ha borrado un profesional con reservas';
+exception when foreign_key_violation then
+  raise notice 'ok: un profesional con reservas no se borra';
+end $$;
+select pg_temp.como('00000000-0000-4000-8000-0000000000a1');
+delete from public.servicios where negocio_id = current_setting('pruebas.negocio')::uuid;
+select pg_temp.comprobar((select count(*) from public.servicios where negocio_id = current_setting('pruebas.negocio')::uuid) = 0,
+  'el dueño borra un servicio sin reservas');
+
+-- Clases: Ana pasa a ser dueña de Forja Gym para probar rehacer_sesiones.
+reset role;
+insert into public.miembros (negocio_id, usuario_id, rol)
+values ('a9e1c1a0-0000-4000-8000-000000000004', '00000000-0000-4000-8000-0000000000a1', 'duenio');
+create function pg_temp.sesiones_de(p_clase text) returns bigint language sql as $$
+  select count(*) from public.sesiones s join public.servicios sv on sv.id = s.servicio_id
+   where sv.negocio_id = 'a9e1c1a0-0000-4000-8000-000000000004' and sv.nombre = p_clase and s.empieza > now()
+$$;
+grant execute on all functions in schema pg_temp to anon, authenticated;
+
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+do $$ begin
+  perform public.rehacer_sesiones('a9e1c1a0-0000-4000-8000-000000000004');
+  raise exception 'FALLA: alguien de fuera ha rehecho las clases de un negocio';
+exception when raise_exception then
+  if sqlerrm like 'FALLA%' then raise; end if;
+  raise notice 'ok: solo el dueño rehace las clases de su negocio';
+end $$;
+
+select pg_temp.como('00000000-0000-4000-8000-0000000000a1');
+-- Carla tiene plaza en una sesión de Boxeo; se quita el Boxeo del horario.
+reset role;
+select set_config('pruebas.boxeo', (
+  select s.id::text from public.sesiones s join public.servicios sv on sv.id = s.servicio_id
+   where sv.nombre = 'Boxeo' and s.empieza > now() + interval '1 hour' order by s.empieza limit 1), false);
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+select pg_temp.comprobar(public.reservar_plaza(current_setting('pruebas.boxeo')::bigint) = 'ok', 'se reserva una plaza de Boxeo');
+select pg_temp.como('00000000-0000-4000-8000-0000000000a1');
+delete from public.horario_clases where servicio_id = pg_temp.servicio('a9e1c1a0-0000-4000-8000-000000000004', 'Boxeo');
+select public.rehacer_sesiones('a9e1c1a0-0000-4000-8000-000000000004');
+select pg_temp.comprobar(pg_temp.sesiones_de('Boxeo') = 1, 'al quitar una clase del horario se borran sus sesiones vacías y se queda la que tiene reservas');
+
+-- Una clase nueva en el horario crea sus sesiones; cambiar el aforo lo cambia en las próximas.
+insert into public.horario_clases (negocio_id, servicio_id, dia_semana, hora)
+select 'a9e1c1a0-0000-4000-8000-000000000004', pg_temp.servicio('a9e1c1a0-0000-4000-8000-000000000004', 'Pilates'), d, '21:00'
+  from generate_series(1, 7) d;
+update public.servicios set aforo = 7 where id = pg_temp.servicio('a9e1c1a0-0000-4000-8000-000000000004', 'Pilates');
+select public.rehacer_sesiones('a9e1c1a0-0000-4000-8000-000000000004');
+select pg_temp.comprobar(pg_temp.sesiones_de('Pilates') >= 14, 'una clase nueva en el horario crea sus sesiones de las dos próximas semanas');
+select pg_temp.comprobar(
+  (select bool_and(s.aforo = 7) from public.sesiones s where s.servicio_id = pg_temp.servicio('a9e1c1a0-0000-4000-8000-000000000004', 'Pilates') and s.empieza > now()),
+  'el aforo nuevo llega a las próximas sesiones');
+
+-- Un servicio de clase desactivado deja de salir en la web.
+update public.servicios set activo = false where id = pg_temp.servicio('a9e1c1a0-0000-4000-8000-000000000004', 'Pilates');
+select pg_temp.como(null);
+select pg_temp.comprobar(
+  not exists (select 1 from public.sesiones_con_plazas('a9e1c1a0-0000-4000-8000-000000000004', 31) where servicio = 'Pilates'),
+  'las clases de un servicio desactivado no salen en la web');
 
 reset role;
 \warn 'Todas las pruebas de la base de datos han pasado.'
