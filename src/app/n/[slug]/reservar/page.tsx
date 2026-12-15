@@ -5,7 +5,7 @@ import { Suspense, type ReactNode } from "react";
 import { reservarCita, reservarPlaza } from "@/app/acciones/reservas";
 import { BOTON_NEGOCIO_SECUNDARIO, MarcoNegocio } from "@/components/marco-negocio";
 import { fichaNegocio, huecosLibres, sesionesConPlazas } from "@/lib/datos";
-import { agrupar, diaSemana, diasSiguientes, duracion, mensajeReserva, precioServicio } from "@/lib/formato";
+import { agrupar, diaSemana, diasSiguientes, duracion, mayuscula, mensajeReserva, precioServicio } from "@/lib/formato";
 import type { FichaNegocio, Servicio } from "@/lib/tipos";
 
 /**
@@ -135,13 +135,13 @@ async function ElegirHueco({ negocio, servicio, dia, con }: { negocio: FichaNego
               <Link
                 href={`${base}&dia=${d}${con ? `&con=${con}` : ""}`}
                 aria-current={d === elegido ? "date" : undefined}
-                className={`block whitespace-nowrap rounded-full border px-4 py-2 text-sm capitalize ${
+                className={`block whitespace-nowrap rounded-full border px-4 py-2 text-sm ${
                   d === elegido
                     ? "border-[var(--n-primario)] bg-[var(--n-primario)] text-[var(--n-sobre-primario)]"
                     : "border-[var(--n-borde)] hover:border-[var(--n-primario)]"
                 }`}
               >
-                {formatoDia.format(new Date(`${d}T12:00:00Z`))}
+                {mayuscula(formatoDia.format(new Date(`${d}T12:00:00Z`)))}
               </Link>
             </li>
           ))}
@@ -210,7 +210,7 @@ async function ElegirClase({ negocio }: { negocio: FichaNegocio }) {
     <div className="space-y-8">
       {agrupar(sesiones, (s) => formatoDia.format(new Date(s.empieza))).map((grupo) => (
         <div key={grupo.clave}>
-          <h2 className="text-sm font-semibold capitalize tracking-wide text-[var(--n-primario)]">{grupo.clave}</h2>
+          <h2 className="text-sm font-semibold tracking-wide text-[var(--n-primario)]">{mayuscula(grupo.clave)}</h2>
           <ul className="mt-3 divide-y divide-[var(--n-borde)] rounded-2xl border border-[var(--n-borde)]">
             {grupo.items.map((s) => {
               const libres = s.aforo - s.ocupadas;

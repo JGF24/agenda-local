@@ -4,6 +4,7 @@ import { AvisoResultado, BotonCancelar } from "@/components/reservas";
 import { Tarjeta, Titulo } from "@/components/ui";
 import { exigirUsuario } from "@/lib/auth";
 import { misReservas } from "@/lib/datos";
+import { mayuscula } from "@/lib/formato";
 import type { MiReserva } from "@/lib/tipos";
 
 export const metadata: Metadata = { title: "Mis reservas" };
@@ -79,7 +80,7 @@ function Detalle({ reserva }: { reserva: MiReserva }) {
         {reserva.recurso ? <span className="font-normal text-suave"> con {reserva.recurso.nombre}</span> : null}
       </p>
       <p className="text-sm">
-        <span className="capitalize">{cuando}</span>
+        <span>{mayuscula(cuando)}</span>
         {reserva.negocio ? (
           <>
             {" · "}

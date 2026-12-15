@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abiertoAhora, agrupar, ahoraEn, duracion, horaCorta, precioServicio } from "../src/lib/formato";
+import { abiertoAhora, agrupar, ahoraEn, duracion, horaCorta, mayuscula, precioServicio } from "../src/lib/formato";
 import type { Tramo } from "../src/lib/tipos";
 
 describe("precio de un servicio", () => {
@@ -60,5 +60,13 @@ describe("agrupar", () => {
   it("respeta el orden de aparición de cada grupo", () => {
     const r = agrupar([{ c: "Corte" }, { c: "Color" }, { c: "Corte" }], (x) => x.c);
     expect(r.map((g) => [g.clave, g.items.length])).toEqual([["Corte", 2], ["Color", 1]]);
+  });
+});
+
+describe("mayúscula inicial", () => {
+  it("solo cambia la primera letra", () => {
+    expect(mayuscula("martes, 15 de diciembre")).toBe("Martes, 15 de diciembre");
+    expect(mayuscula("ñu")).toBe("Ñu");
+    expect(mayuscula("")).toBe("");
   });
 });

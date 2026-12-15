@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PestanasNegocio } from "@/components/panel";
 import { ESTILO_BOTON, Tarjeta, Titulo } from "@/components/ui";
 import { EQUIPO, exigirPapel } from "@/lib/auth";
-import { euros } from "@/lib/formato";
+import { euros, mayuscula } from "@/lib/formato";
 import { clientesDelNegocio } from "@/lib/panel";
 
 export const metadata: Metadata = { title: "Clientes" };
@@ -119,11 +119,11 @@ export default async function Clientes({ params, searchParams }: PageProps<"/pan
                   </th>
                   <td className="px-3 py-3 text-right tabular-nums">
                     {c.visitas}
-                    {c.canceladas ? <span className="block text-xs text-suave">{c.canceladas} canceladas</span> : null}
+                    {c.canceladas ? <span className="block text-xs text-suave">{c.canceladas} {c.canceladas === 1 ? "cancelada" : "canceladas"}</span> : null}
                   </td>
                   <td className="px-3 py-3 text-suave">{c.ultima_visita ? FECHA.format(new Date(c.ultima_visita)) : "Todavía no"}</td>
                   <td className="px-3 py-3">
-                    {c.proxima_cita ? <span className="capitalize">{FECHA_HORA.format(new Date(c.proxima_cita))}</span> : <span className="text-suave">Ninguna</span>}
+                    {c.proxima_cita ? <span>{mayuscula(FECHA_HORA.format(new Date(c.proxima_cita)))}</span> : <span className="text-suave">Ninguna</span>}
                     {c.proximas > 1 ? <span className="block text-xs text-suave">y {c.proximas - 1} más</span> : null}
                   </td>
                   {esDuenio ? <td className="px-5 py-3 text-right tabular-nums">{euros(c.facturado)}</td> : null}
