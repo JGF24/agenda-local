@@ -5,13 +5,14 @@ import { usePathname } from "next/navigation";
 
 export type Enlace = { href: string; texto: string };
 
-/** Menú del panel. Marca en naranja la sección en la que estás. */
+/** Menú del panel. Marca con el color de la marca la sección en la que estás. */
 export function Menu({ enlaces }: { enlaces: Enlace[] }) {
   const ruta = usePathname();
   return (
     <nav aria-label="Secciones del panel" className="flex gap-1 overflow-x-auto">
       {enlaces.map(({ href, texto }) => {
-        const activo = href === "/panel" ? ruta === href : ruta.startsWith(href);
+        // «Mis negocios» se queda marcado también dentro de cada negocio, salvo en «Mis reservas».
+        const activo = href === "/panel" ? !ruta.startsWith("/panel/reservas") : ruta.startsWith(href);
         return (
           <Link
             key={href}

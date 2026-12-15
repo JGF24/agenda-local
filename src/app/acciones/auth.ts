@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { supabaseConfigurado } from "@/lib/supabase/config";
+import { rutaSegura } from "@/lib/formato";
 import type { EstadoFormulario } from "@/lib/tipos";
 import { erroresPorCampo, esquemaLogin, esquemaRegistro } from "@/lib/validacion";
 
@@ -36,7 +37,7 @@ export async function iniciarSesion(_previo: EstadoFormulario, datos: FormData):
     };
   }
 
-  redirect("/panel");
+  redirect(rutaSegura(datos.get("volver")));
 }
 
 export async function registrarse(_previo: EstadoFormulario, datos: FormData): Promise<EstadoFormulario> {
@@ -72,7 +73,7 @@ export async function registrarse(_previo: EstadoFormulario, datos: FormData): P
   }
 
   // Si el proyecto no pide confirmar el email, ya hay sesión y entramos directos.
-  if (data.session) redirect("/panel");
+  if (data.session) redirect(rutaSegura(datos.get("volver")));
 
   return {
     ok: true,

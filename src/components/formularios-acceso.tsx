@@ -8,10 +8,17 @@ import { Aviso, BotonEnviar, Campo } from "./formulario";
 
 const INICIAL: EstadoFormulario = {};
 
+/** Adónde volver después de entrar (?volver=...). El servidor vuelve a comprobar que sea de esta web. */
+function CampoVolver() {
+  const volver = useSearchParams().get("volver");
+  return volver ? <input type="hidden" name="volver" value={volver} /> : null;
+}
+
 export function FormularioLogin() {
   const [estado, accion] = useActionState(iniciarSesion, INICIAL);
   return (
     <form action={accion} className="space-y-4" noValidate>
+      <CampoVolver />
       <Aviso estado={estado} />
       <Campo
         etiqueta="Email"
@@ -43,6 +50,7 @@ export function FormularioRegistro() {
   }
   return (
     <form action={accion} className="space-y-4" noValidate>
+      <CampoVolver />
       <Aviso estado={estado} />
       <Campo
         etiqueta="Nombre y apellidos"

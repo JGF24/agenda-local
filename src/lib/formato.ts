@@ -58,3 +58,57 @@ export function agrupar<T>(lista: T[], clave: (item: T) => string): { clave: str
   }
   return [...grupos].map(([k, items]) => ({ clave: k, items }));
 }
+
+/** Fecha «AAAA-MM-DD» de un instante en la zona horaria del negocio. */
+export function fechaEn(zona: string, fecha = new Date()): string {
+  // «en-CA» escribe las fechas como AAAA-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", { timeZone: zona, year: "numeric", month: "2-digit", day: "2-digit" }).format(fecha);
+}
+
+/** Suma días a una fecha «AAAA-MM-DD» (sin horas, así que no le afectan los cambios de hora). */
+export function sumarDias(dia: string, dias: number): string {
+  const d = new Date(`${dia}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Día de la semana de una fecha «AAAA-MM-DD»: 1 = lunes ... 7 = domingo. */
+export function diaSemana(dia: string): number {
+  return ((new Date(`${dia}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+}
+
+/** Los próximos `n` días a partir de hoy en la zona del negocio, como «AAAA-MM-DD». */
+export function diasSiguientes(zona: string, n: number, ahora = new Date()): string[] {
+  const hoy = fechaEn(zona, ahora);
+  return Array.from({ length: n }, (_, i) => sumarDias(hoy, i));
+}
+
+/**
+ * Adónde volver después de entrar: solo rutas de esta misma web («/algo»).
+ * Cualquier otra cosa («//otra-web.com», «https://...», «javascript:») se cambia por el panel.
+ */
+export function rutaSegura(volver: unknown, porDefecto = "/panel"): string {
+  if (typeof volver !== "string") return porDefecto;
+  if (!volver.startsWith("/") || volver.startsWith("//") || volver.startsWith("/\\")) return porDefecto;
+  if (/[\u0000-\u001f]/.test(volver)) return porDefecto;
+  return volver;
+}
+
+/** Qué decir al cliente según lo que contesta la base de datos al reservar o cancelar. */
+export const MENSAJE_RESERVA: Record<string, string> = {
+  ok: "Reserva hecha.",
+  sin_sesion: "Entra en tu cuenta para reservar.",
+  no_existe: "Esa reserva o ese servicio ya no existe.",
+  hueco_no_valido: "Ese hueco ya no está libre. Elige otro.",
+  ocupado: "Alguien ha reservado ese hueco justo antes que tú. Elige otro.",
+  cancelada: "Esa clase se ha cancelado.",
+  pasada: "Ya ha empezado, así que no se puede cambiar.",
+  ya_reservada: "Ya tenías plaza en esa clase.",
+  completa: "Esa clase está completa.",
+  limite: "Ya tienes 5 reservas pendientes en este negocio. Cancela alguna para reservar otra.",
+  demo: "Las cuentas de demostración no pueden reservar.",
+};
+
+export function mensajeReserva(codigo: string | null | undefined): string {
+  return (codigo && MENSAJE_RESERVA[codigo]) || "No se ha podido completar. Inténtalo de nuevo.";
+}

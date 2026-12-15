@@ -12,9 +12,10 @@ Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de
 |---|---|
 | Base multi-negocio: cuentas, negocios, papeles (dueño, equipo, cliente) y seguridad por filas | ✅ Hecho |
 | Web pública de cada negocio (`/n/<negocio>`) con su tema, catálogo, equipo, horario y «abierto ahora» | ✅ Hecho |
-| Panel: mis negocios, crear un negocio, resumen | ✅ Primera versión |
-| Reservas: citas con un profesional o un elevador del taller y plazas en clases, sin pasarse del aforo | ⏳ Siguiente |
-| Panel del negocio: agenda del día, clientes, catálogo, horario y equipo editables, estadísticas | ⏳ |
+| Panel: mis negocios, crear un negocio, resumen, mis reservas y agenda del día | ✅ Primera versión |
+| Reservas: citas con un profesional y plazas en clases, sin solapes ni pasarse del aforo | ✅ Hecho |
+| Panel del negocio: clientes, catálogo, horario y equipo editables, estadísticas | ⏳ Siguiente |
+| Reservar a la vez un profesional y un puesto (mecánico + elevador) | ⏳ |
 | Cobros con Stripe (modo prueba) | ⏳ |
 | Asistente con IA en la web de cada negocio (y WhatsApp con el simulador) | ⏳ |
 | Demo pública sin registro (entrar como dueño o como cliente) | ⏳ |
@@ -27,7 +28,7 @@ Todos son ficticios. Lúa Estudio y FisioMar salen de [webs-negocio](https://git
 |---|---|---|
 | Lúa Estudio | Peluquería | Cita con un profesional (Uxía, Brais o Noa) |
 | FisioMar | Fisioterapia | Cita con un fisioterapeuta |
-| Talleres Rodas | Taller mecánico | Cita para el coche: ocupa un elevador lo que dura el trabajo |
+| Talleres Rodas | Taller mecánico | Cita con un mecánico (Iria, Manuel…) para lo que dura el trabajo |
 | Forja Gym | Gimnasio | Plaza en una clase con aforo |
 
 ## Cómo está hecho
@@ -41,7 +42,12 @@ Todos son ficticios. Lúa Estudio y FisioMar salen de [webs-negocio](https://git
 
 Aunque alguien se salte la web y llame a la base de datos directamente, no puede leer ni tocar datos de otro negocio. Se comprueba con las pruebas de `supabase/pruebas/rls.sql`.
 
-**Un solo motor de reservas para dos formas de reservar** (`tipo_reserva`): `cita` (con un profesional o un recurso, lo que dura el servicio) y `clase` (plazas en una sesión con aforo). Lo que se reserva junto al servicio es un **recurso**: un profesional, una sala o un elevador del taller.
+**Un solo registro de reservas para dos formas de reservar** (`tipo_reserva`):
+
+- `cita`: una persona con un **profesional**, lo que dura el servicio. La web ofrece huecos cada 15 minutos dentro del horario (`huecos_libres`) y la tabla `reservas` tiene una restricción `exclude` que impide dos citas solapadas del mismo profesional, aunque dos personas pulsen a la vez. Si el servicio tiene profesionales asignados (`servicios_recursos`), solo ellos lo hacen.
+- `clase`: una plaza en una **sesión** con aforo. Las sesiones salen del horario semanal de clases (`horario_clases`) y se generan solas cada noche con `pg_cron`. Al reservar, la sesión se bloquea mientras se cuentan las plazas, así que nunca se pasa del aforo.
+
+Solo se reserva y se cancela con funciones de la base de datos (`reservar_cita`, `reservar_plaza`, `cancelar_reserva`), que devuelven un código (`ok`, `ocupado`, `completa`…) y comprueban todas las reglas: horario, futuro, servicio reservable, una plaza por persona y como mucho 5 reservas pendientes por persona en cada negocio. Cada cliente ve sus reservas; el equipo, las de su negocio.
 
 | Archivo o carpeta | Para qué sirve |
 |---|---|
@@ -49,14 +55,15 @@ Aunque alguien se salte la web y llame a la base de datos directamente, no puede
 | `supabase/pruebas/` | Pruebas de la base de datos (reglas de seguridad y funciones) y lo mínimo de Supabase para ejecutarlas en un PostgreSQL normal. |
 | `src/proxy.ts` | Se ejecuta antes de cada página: renueva la sesión y hace las redirecciones rápidas. |
 | `src/lib/auth.ts` | Quién ha iniciado sesión, sus negocios y su papel en cada uno (`exigirUsuario`, `misNegocios`, `exigirPapel`). |
-| `src/lib/datos.ts` | Consultas públicas: el directorio y la ficha de cada negocio. |
+| `src/lib/datos.ts` | Consultas: el directorio, la ficha de cada negocio, huecos libres, clases con plazas, mis reservas y la agenda. |
 | `src/lib/formato.ts` | Precios, duraciones y «abierto ahora» en la zona horaria del negocio. |
 | `src/lib/validacion.ts` | Qué datos se aceptan en cada formulario (Zod). |
 | `src/app/n/[slug]/` | La web pública de cada negocio, pintada con su tema (variables CSS `--n-*`). |
-| `src/app/panel/` | El área privada: mis negocios, crear un negocio y el resumen de cada uno. |
-| `src/app/acciones/` | Lo que pasa al enviar un formulario (entrar, registrarse, crear un negocio). |
-| `src/components/` | Piezas de la interfaz: formularios, tarjetas y etiquetas. |
-| `tests/` | Pruebas de la validación y del formato (vitest). |
+| `src/app/n/[slug]/reservar/` | Reservar: elegir servicio, día, profesional y hora, o plaza en una clase. Funciona sin JavaScript. |
+| `src/app/panel/` | El área privada: mis negocios, crear un negocio, mis reservas, y el resumen y la agenda del día de cada negocio. |
+| `src/app/acciones/` | Lo que pasa al enviar un formulario (entrar, registrarse, crear un negocio, reservar, cancelar). |
+| `src/components/` | Piezas de la interfaz: el marco con los colores de cada negocio, formularios, tarjetas y etiquetas. |
+| `tests/` | Pruebas de la validación, las fechas en la zona del negocio y la vuelta segura después de entrar (vitest). |
 | `herramientas/probar-base.sh` | Aplica las migraciones en un PostgreSQL local vacío y ejecuta las pruebas de la base de datos. |
 | `herramientas/publicar-cloudflare.mjs` | Compila y publica la web en Cloudflare sin meter las claves en el paquete. |
 
