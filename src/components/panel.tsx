@@ -171,11 +171,13 @@ export function AvisoSoloLectura() {
   );
 }
 
-export type PestanaNegocio = "resumen" | "agenda" | "servicios" | "horario" | "equipo" | "datos";
+export type PestanaNegocio = "resumen" | "agenda" | "clientes" | "estadisticas" | "servicios" | "horario" | "equipo" | "datos";
 
 const PESTANAS: { clave: PestanaNegocio; texto: string; ruta: string; soloDuenio: boolean }[] = [
   { clave: "resumen", texto: "Resumen", ruta: "", soloDuenio: false },
   { clave: "agenda", texto: "Agenda", ruta: "/agenda", soloDuenio: false },
+  { clave: "clientes", texto: "Clientes", ruta: "/clientes", soloDuenio: false },
+  { clave: "estadisticas", texto: "Estadísticas", ruta: "/estadisticas", soloDuenio: true },
   { clave: "servicios", texto: "Servicios", ruta: "/servicios", soloDuenio: true },
   { clave: "horario", texto: "Horario", ruta: "/horario", soloDuenio: true },
   { clave: "equipo", texto: "Equipo", ruta: "/equipo", soloDuenio: true },
@@ -185,7 +187,7 @@ const PESTANAS: { clave: PestanaNegocio; texto: string; ruta: string; soloDuenio
 /** Pestañas de un negocio en el panel. Las de gestión solo las ve el dueño. */
 export function PestanasNegocio({ slug, actual, esDuenio }: { slug: string; actual: PestanaNegocio; esDuenio: boolean }) {
   return (
-    <nav aria-label="Secciones del negocio" className="-mt-2 mb-6 flex gap-1 overflow-x-auto border-b border-borde">
+    <nav aria-label="Secciones del negocio" className="-mt-2 mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-borde">
       {PESTANAS.filter((p) => esDuenio || !p.soloDuenio).map((p) => (
         <Link
           key={p.clave}
