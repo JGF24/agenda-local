@@ -6,6 +6,16 @@ Una sola aplicación para muchos negocios locales. Cada negocio tiene su **web p
 
 Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de «la app de un gimnasio» a «la plataforma que monto para tu negocio».
 
+## Capturas
+
+| Estadísticas del negocio | Agenda del día |
+|---|---|
+| ![Estadísticas de Lúa Estudio en los últimos 30 días](docs/capturas/estadisticas.jpg) | ![Agenda del día de Lúa Estudio](docs/capturas/agenda.jpg) |
+| **Clientes** | **Reservar desde la web del negocio** |
+| ![Lista de clientes con visitas, próxima cita y facturado](docs/capturas/clientes.jpg) | ![Elegir día y hora para un corte en Lúa Estudio](docs/capturas/reservar.jpg) |
+
+![Web pública de Lúa Estudio](docs/capturas/web.jpg)
+
 ## Estado
 
 | Módulo | Estado |
