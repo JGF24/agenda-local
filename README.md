@@ -1,8 +1,10 @@
 # Agenda Local
 
-> **English:** A multi-business platform for local businesses (hair salons, clinics, car repair shops, gyms): each business gets its own themed public website, online bookings, payments, a staff panel and an AI assistant. Built with Next.js 16, TypeScript, Supabase (row-level security for tenant isolation) and Stripe, deployed on Cloudflare. The demo uses four fictional businesses. Work in progress; the rest of this README is in Spanish.
+> **English:** A multi-business platform for local businesses (hair salons, clinics, car repair shops, gyms): each business gets its own themed public website, online bookings, payments, a staff panel and an AI assistant. Built with Next.js 16, TypeScript, Supabase (row-level security for tenant isolation) and Stripe, deployed on Cloudflare. The demo uses four fictional businesses. Live demo: https://agenda-local.julian-dev-es.workers.dev (one click, no sign-up). Work in progress; the rest of this README is in Spanish.
 
 Una sola aplicación para muchos negocios locales. Cada negocio tiene su **web propia** con sus colores, su catálogo y su horario, y (según se vayan terminando los módulos) **reservas online**, **cobros**, **panel del negocio** y **asistente con IA**.
+
+**Demo en vivo:** [agenda-local.julian-dev-es.workers.dev](https://agenda-local.julian-dev-es.workers.dev). Pulsa «Probar como dueño» o «Probar como cliente» para entrar sin registrarte.
 
 Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de «la app de un gimnasio» a «la plataforma que monto para tu negocio».
 
@@ -127,7 +129,7 @@ herramientas/probar-base.sh # migraciones y reglas de seguridad, en un PostgreSQ
 ## Publicación
 
 - **Código:** este repositorio.
-- **Web:** Cloudflare Workers, con el adaptador OpenNext (`@opennextjs/cloudflare`). La configuración está en `wrangler.jsonc` y `open-next.config.ts`. Entra en el plan gratuito.
+- **Web:** [agenda-local.julian-dev-es.workers.dev](https://agenda-local.julian-dev-es.workers.dev), en Cloudflare Workers, con el adaptador OpenNext (`@opennextjs/cloudflare`). La configuración está en `wrangler.jsonc` y `open-next.config.ts`. Entra en el plan gratuito.
 
 ```bash
 npx wrangler login                       # una sola vez
