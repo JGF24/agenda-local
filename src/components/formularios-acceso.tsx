@@ -91,6 +91,9 @@ export function AvisoDeEnlace() {
   if (aviso === "confirmado") {
     return <Aviso estado={{ ok: true, mensaje: "Email confirmado. Ya puedes entrar con tu email y tu contraseña." }} />;
   }
+  if (aviso === "demo") {
+    return <Aviso estado={{ mensaje: "No se ha podido entrar en la demo. Inténtalo de nuevo en un momento." }} />;
+  }
   if (aviso === "enlace") {
     return <Aviso estado={{ mensaje: "El enlace de confirmación no es válido o ha caducado. Inicia sesión o regístrate de nuevo." }} />;
   }

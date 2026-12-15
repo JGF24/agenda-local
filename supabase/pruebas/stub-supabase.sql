@@ -6,9 +6,34 @@ do $$ begin create role authenticated nologin; exception when duplicate_object t
 
 create schema auth;
 create table auth.users (
+  instance_id uuid,
   id uuid primary key default gen_random_uuid(),
+  aud text,
+  role text,
   email text,
-  raw_user_meta_data jsonb default '{}'::jsonb
+  encrypted_password text,
+  email_confirmed_at timestamptz,
+  confirmation_token text,
+  recovery_token text,
+  email_change_token_new text,
+  email_change text,
+  email_change_token_current text,
+  reauthentication_token text,
+  raw_app_meta_data jsonb default '{}'::jsonb,
+  raw_user_meta_data jsonb default '{}'::jsonb,
+  created_at timestamptz,
+  updated_at timestamptz
+);
+-- Con qué se puede entrar en cada cuenta (en Supabase, una fila por proveedor).
+create table auth.identities (
+  id uuid primary key default gen_random_uuid(),
+  provider_id text not null,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  identity_data jsonb not null,
+  provider text not null,
+  last_sign_in_at timestamptz,
+  created_at timestamptz,
+  updated_at timestamptz
 );
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
@@ -26,3 +51,4 @@ alter default privileges in schema public grant all on sequences to anon, authen
 -- Supabase instala las extensiones en el esquema «extensions» y lo deja en el search_path.
 create schema if not exists extensions;
 grant usage on schema extensions to anon, authenticated;
+create extension if not exists pgcrypto with schema extensions;
