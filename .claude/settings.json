@@ -45,7 +45,10 @@
       "PowerShell(node herramientas/stripe-webhook.mjs *)",
       "PowerShell(node herramientas/stripe-webhook.mjs)",
       "PowerShell(git push)",
-      "PowerShell(git push *)"
+      "PowerShell(git push *)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)"
     ],
     "deny": [
       "Read(.env)",
