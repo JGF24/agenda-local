@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { fechaEn, mensajeReserva } from "./formato";
 import { huecosLibres, sesionesConPlazas } from "./datos";
-import { contextoAhora, instruccionesAsistente, LIMITES, limiteDiario } from "./asistente-instrucciones";
+import { contextoAhora, instruccionesAsistente, LIMITES, limiteDiario, type Canal } from "./asistente-instrucciones";
 import { crearClienteServicio, servicioConfigurado } from "./supabase/servicio";
 import { crearClienteServidor } from "./supabase/servidor";
 import type { FichaNegocio, Perfil } from "./tipos";
@@ -104,6 +104,8 @@ export type Contexto = {
   negocio: FichaNegocio;
   usuario: Perfil | null;
   propuesta?: string | null;
+  /** Por dónde escribe: se guarda en la reserva como su origen. Por defecto, el chat de la web. */
+  canal?: Canal;
   turno?: { nuevaPropuesta: string | null; reservas: string[] };
 };
 
@@ -167,7 +169,16 @@ export async function ejecutarHerramienta(nombre: string, entrada: unknown, cont
     case "reservar_cita":
     case "reservar_plaza": {
       if (!usuario) {
-        return { hecho: false, motivo: "Tiene que entrar en su cuenta para reservar.", enlace: `/login?volver=${encodeURIComponent(`/n/${negocio.slug}`)}` };
+        // Se le manda a la página de reservar (con el servicio y el día, si es una cita), pasando antes por entrar.
+        const servicio = negocio.servicios.find((s) => s.id === datos.servicio_id);
+        const empieza = Date.parse(String(datos.empieza ?? ""));
+        const destino =
+          nombre === "reservar_cita" && servicio && !Number.isNaN(empieza)
+            ? `${paraReservar}?servicio=${servicio.id}&dia=${fechaEn(negocio.zona_horaria, new Date(empieza))}`
+            : nombre === "reservar_plaza"
+              ? `${paraReservar}?clases=1`
+              : `/n/${negocio.slug}`;
+        return { hecho: false, motivo: "Tiene que entrar en su cuenta en la web para reservar.", enlace: `/login?volver=${encodeURIComponent(destino)}` };
       }
       if (turno.reservas.length) throw new Error("Ya has hecho una reserva en este turno. Cuéntaselo a la persona antes de hacer otra.");
       const supabase = await crearClienteServidor();
@@ -206,7 +217,7 @@ export async function ejecutarHerramienta(nombre: string, entrada: unknown, cont
 
       const { data, error } =
         nombre === "reservar_cita"
-          ? await supabase.rpc("reservar_cita", { p_servicio: Number(datos.servicio_id), p_empieza: String(datos.empieza), p_recurso: Number(datos.recurso_id), p_origen: "asistente" })
+          ? await supabase.rpc("reservar_cita", { p_servicio: Number(datos.servicio_id), p_empieza: String(datos.empieza), p_recurso: Number(datos.recurso_id), p_origen: contexto.canal === "simulador" || contexto.canal === "whatsapp" ? contexto.canal : "asistente" })
           : await supabase.rpc("reservar_plaza", { p_sesion: Number(datos.sesion_id) });
       const codigo = error ? "fallo" : String(data);
       if (codigo.startsWith("pagar:")) {
@@ -272,8 +283,10 @@ export async function preguntarAsistente(opciones: {
   ip: string;
   conversacion: string | null;
   texto: string;
+  canal?: Canal;
 }): Promise<ResultadoAsistente> {
   const { negocio, usuario, visitante, ip, texto } = opciones;
+  const canal = opciones.canal ?? "web";
   if (!asistenteConfigurado()) return { ok: false, error: "no_disponible" };
   const db = crearClienteServicio();
 
@@ -305,7 +318,7 @@ export async function preguntarAsistente(opciones: {
   const mensajes: Mensaje[] = [...anteriores, { role: "user", content: texto }];
   const system: Anthropic.Beta.Messages.BetaTextBlockParam[] = [
     { type: "text", text: instruccionesAsistente(negocio), cache_control: { type: "ephemeral" } },
-    { type: "text", text: contextoAhora(negocio.zona_horaria, Boolean(usuario)) },
+    { type: "text", text: contextoAhora(negocio.zona_horaria, Boolean(usuario), new Date(), canal) },
   ];
   const turno: NonNullable<Contexto["turno"]> = { nuevaPropuesta: null, reservas: [] };
 
@@ -341,7 +354,7 @@ export async function preguntarAsistente(opciones: {
       const resultados: ResultadoHerramienta[] = [];
       for (const llamada of llamadas) {
         try {
-          const salida = await ejecutarHerramienta(llamada.name, llamada.input, { negocio, usuario, propuesta: apartado.propuesta, turno });
+          const salida = await ejecutarHerramienta(llamada.name, llamada.input, { negocio, usuario, propuesta: apartado.propuesta, turno, canal });
           resultados.push({ type: "tool_result", tool_use_id: llamada.id, content: JSON.stringify(salida) });
         } catch (error) {
           const motivo = error instanceof Error ? error.message : "No se ha podido hacer.";

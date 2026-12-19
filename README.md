@@ -31,7 +31,7 @@ Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de
 | Reservar a la vez un profesional y un puesto (mecánico + elevador) | ✅ Hecho |
 | Cobros con Stripe (modo prueba): pago o señal al reservar, devolución si se cancela a tiempo y pestaña de cobros | ✅ Hecho |
 | Asistente con IA (Claude) en la web de cada negocio: dudas, huecos libres y reservas | ✅ Hecho |
-| Asistente por WhatsApp (con un simulador) | ⏳ |
+| Asistente por WhatsApp (con un simulador) | ✅ Hecho |
 | Demo pública sin registro (entrar como dueño o como cliente), con dos meses de reservas inventadas y reinicio cada noche | ✅ Hecho |
 
 ## Negocios de la demo
@@ -42,7 +42,7 @@ Todos son ficticios. Lúa Estudio y FisioMar salen de [webs-negocio](https://git
 |---|---|---|
 | Lúa Estudio | Peluquería | Cita con un profesional (Uxía, Brais o Noa) |
 | FisioMar | Fisioterapia | Cita con un fisioterapeuta |
-| Talleres Rodas | Taller mecánico | Cita con un mecánico (Iria, Manuel…) para lo que dura el trabajo |
+| Talleres Rodas | Taller mecánico | Cita con un mecánico (Iria, Manuel…) y un elevador libre a la vez, para lo que dura el trabajo |
 | Forja Gym | Gimnasio | Plaza en una clase con aforo |
 
 ### Probar la demo
@@ -84,6 +84,13 @@ En la web de cada negocio hay un botón **«Pregunta al asistente»**. Responde 
 - La conversación se guarda en `conversaciones_asistente` (solo la lee el servidor) y se borra a los 7 días. El navegador solo manda el texto nuevo.
 - Límites para la demo pública: 600 caracteres por mensaje, 20 preguntas por conversación, 30 al día por navegador, 60 por IP y 400 al día entre todos (`ASISTENTE_LIMITE_DIA`).
 - Sin `ANTHROPIC_API_KEY` y `SUPABASE_SECRET_KEY` en `.env.local`, el botón no aparece.
+
+### Asistente por WhatsApp
+
+El mismo asistente puede contestar en el WhatsApp del negocio. Para probarlo sin WhatsApp hay un **simulador** en `/n/<negocio>/whatsapp` (enlazado al pie de la web de cada negocio): un móvil con el chat, y respuestas tal como llegarían a WhatsApp, con negritas con `*` y los enlaces escritos como direcciones.
+
+- Por WhatsApp nadie ha iniciado sesión, así que el asistente informa y busca huecos, y para reservar manda el enlace a la web. En el simulador, si has entrado con tu cuenta, también reserva por ti (la reserva queda con origen `simulador`).
+- Para conectarlo a un número de verdad: una app de Meta con WhatsApp Cloud API, el webhook apuntando a `/api/whatsapp` y las variables `WHATSAPP_*` de `.env.example`. El webhook comprueba la firma de cada aviso (`X-Hub-Signature-256`), contesta enseguida y responde después. El número de quien escribe no se guarda, solo una huella.
 
 ## Cómo está hecho
 

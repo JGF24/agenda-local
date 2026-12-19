@@ -92,8 +92,11 @@ ${horario}
 ${preguntas ? `\n## Preguntas frecuentes\n${preguntas}\n` : ""}`;
 }
 
-/** El bloque que cambia: qué día y qué hora es ahora en el negocio, y si la persona ha entrado. */
-export function contextoAhora(zona: string, conSesion: boolean, ahora = new Date()): string {
+/** Por dónde escribe la persona: el chat de la web, el simulador de WhatsApp o WhatsApp de verdad. */
+export type Canal = "web" | "simulador" | "whatsapp";
+
+/** El bloque que cambia: qué día y qué hora es ahora en el negocio, si la persona ha entrado y por dónde escribe. */
+export function contextoAhora(zona: string, conSesion: boolean, ahora = new Date(), canal: Canal = "web"): string {
   const fecha = new Intl.DateTimeFormat("es-ES", {
     timeZone: zona,
     weekday: "long",
@@ -103,9 +106,17 @@ export function contextoAhora(zona: string, conSesion: boolean, ahora = new Date
     hour: "2-digit",
     minute: "2-digit",
   }).format(ahora);
-  return `Ahora es ${fecha} (hora del negocio). ${
-    conSesion ? "La persona ha iniciado sesión: puede reservar." : "La persona no ha iniciado sesión: para reservar tendrá que entrar antes."
-  }`;
+  const sesion =
+    canal === "whatsapp"
+      ? "La persona escribe por WhatsApp y no ha iniciado sesión en la web: no puedes reservar por ella. Busca huecos y, para reservar, dale el enlace que devuelva la herramienta."
+      : conSesion
+        ? "La persona ha iniciado sesión: puede reservar."
+        : "La persona no ha iniciado sesión: para reservar tendrá que entrar antes.";
+  const estilo =
+    canal === "web"
+      ? ""
+      : " Escribe como en un chat de WhatsApp: mensajes cortos, sin títulos ni tablas; las listas, con guiones.";
+  return `Ahora es ${fecha} (hora del negocio). ${sesion}${estilo}`;
 }
 
 export type Trozo = { tipo: "texto"; texto: string } | { tipo: "enlace"; texto: string; ruta: string };
@@ -116,6 +127,11 @@ export type Trozo = { tipo: "texto"; texto: string } | { tipo: "enlace"; texto: 
  * queda como texto, para que nadie pueda colar un enlace a otra web.
  */
 export function trocearRespuesta(texto: string): Trozo[] {
+  // Quita las negritas de Markdown, que el chat no pinta.
+  return trocearRespuestaCruda(texto).map((t) => (t.tipo === "texto" ? { ...t, texto: t.texto.replace(/\*\*(.+?)\*\*/g, "$1") } : t));
+}
+
+function trocearRespuestaCruda(texto: string): Trozo[] {
   const trozos: Trozo[] = [];
   const patron = /\[([^\]\n]{1,120})\]\(([^)\s]{1,300})\)/g;
   let desde = 0;
@@ -128,8 +144,23 @@ export function trocearRespuesta(texto: string): Trozo[] {
     desde = inicio + entero.length;
   }
   if (desde < texto.length) trozos.push({ tipo: "texto", texto: texto.slice(desde) });
-  // Quita las negritas de Markdown, que el chat no pinta.
-  return trozos.map((t) => (t.tipo === "texto" ? { ...t, texto: t.texto.replace(/\*\*(.+?)\*\*/g, "$1") } : t));
+  return trozos;
+}
+
+/**
+ * Pasa una respuesta al formato de WhatsApp: los enlaces de esta web se
+ * escriben como «texto: https://…» (WhatsApp no tiene enlaces con texto), las
+ * negritas van con un asterisco y los títulos de Markdown, en negrita.
+ * Los enlaces a otras webs se quedan solo con su texto, como en el chat.
+ */
+export function aWhatsapp(texto: string, base: string): string {
+  const raiz = base.replace(/\/+$/, "");
+  return trocearRespuestaCruda(texto)
+    .map((t) => (t.tipo === "enlace" ? `${t.texto}: ${raiz}${t.ruta}` : t.texto))
+    .join("")
+    .replace(/\*\*(.+?)\*\*/g, "*$1*")
+    .replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
+    .trim();
 }
 
 /** Una IPv4 tal cual; una IPv6, solo su /64 (los cuatro primeros grupos). */

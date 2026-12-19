@@ -62,6 +62,13 @@ export function MarcoNegocio({ negocio, navegacion, children }: { negocio: Negoc
       <main className="flex-1">{children}</main>
       <footer className="border-t border-[var(--n-borde)] px-4 py-8 text-center text-sm text-[var(--n-suave)]">
         {negocio.demo ? <p>{negocio.nombre} es un negocio ficticio, creado para la demostración.</p> : null}
+        {asistenteConfigurado() ? (
+          <p className="mt-1">
+            <Link href={`/n/${negocio.slug}/whatsapp`} className="font-semibold underline-offset-2 hover:underline">
+              Prueba su asistente por WhatsApp (simulador)
+            </Link>
+          </p>
+        ) : null}
         <p className="mt-1">
           Web y reservas con{" "}
           <Link href="/" className="font-semibold underline-offset-2 hover:underline">
