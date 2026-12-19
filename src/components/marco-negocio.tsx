@@ -1,7 +1,9 @@
 import { Fraunces } from "next/font/google";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { asistenteConfigurado } from "@/lib/asistente";
 import type { Negocio, Tema } from "@/lib/tipos";
+import { Asistente } from "./asistente";
 
 /**
  * Marco de las páginas públicas de un negocio (su web y su página de reservas).
@@ -67,6 +69,7 @@ export function MarcoNegocio({ negocio, navegacion, children }: { negocio: Negoc
           </Link>
         </p>
       </footer>
+      {asistenteConfigurado() ? <Asistente slug={negocio.slug} nombre={negocio.nombre} /> : null}
     </div>
   );
 }
