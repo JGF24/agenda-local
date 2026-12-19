@@ -9,9 +9,9 @@ import { NOMBRE_SECTOR } from "@/lib/tipos";
 const MODULOS = [
   { titulo: "Web propia", texto: "Una web rápida con sus servicios, precios, horario, equipo y opiniones, con los colores del negocio." },
   { titulo: "Reservas online", texto: "Citas con un profesional, plazas en clases o hueco en el taller, sin dobles reservas ni pasarse del aforo." },
-  { titulo: "Cobros", texto: "Pago o señal al reservar con Stripe, y las cuotas mensuales de quien tiene socios." },
+  { titulo: "Cobros", texto: "Pago o señal al reservar con Stripe, y devolución automática si se cancela a tiempo." },
   { titulo: "Panel del negocio", texto: "Agenda del día, clientes, catálogo, horario, equipo y estadísticas, con permisos para cada persona." },
-  { titulo: "Asistente con IA", texto: "Responde con la información del negocio y reserva por la web o por WhatsApp." },
+  { titulo: "Asistente con IA", texto: "Responderá con la información del negocio y reservará por la web o por WhatsApp.", pronto: true },
 ];
 
 export default function Portada() {
@@ -43,7 +43,7 @@ export default function Portada() {
           Tu negocio, <span className="text-marca">abierto también en internet</span>
         </h1>
         <p className="mt-5 max-w-xl text-lg text-suave">
-          Web, reservas, cobros, clientes y un asistente con IA en un solo sitio. Mira cómo funciona en cuatro negocios de ejemplo.
+          Web, reservas, cobros y clientes en un solo sitio. Mira cómo funciona en cuatro negocios de ejemplo.
         </p>
         <div className="mt-8">
           <BotonesDemo />
@@ -79,7 +79,12 @@ export default function Portada() {
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {MODULOS.map((m) => (
               <Tarjeta key={m.titulo}>
-                <h3 className="font-titulo text-xl font-bold">{m.titulo}</h3>
+                <h3 className="flex flex-wrap items-center gap-2 font-titulo text-xl font-bold">
+                  {m.titulo}
+                  {"pronto" in m ? (
+                    <span className="rounded-full border border-borde px-2 py-0.5 font-sans text-xs font-semibold text-suave">Próximamente</span>
+                  ) : null}
+                </h3>
                 <p className="mt-2 text-suave">{m.texto}</p>
               </Tarjeta>
             ))}
