@@ -32,6 +32,7 @@ Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de
 | Cobros con Stripe (modo prueba): pago o señal al reservar, devolución si se cancela a tiempo y pestaña de cobros | ✅ Hecho |
 | Asistente con IA (Claude) en la web de cada negocio: dudas, huecos libres y reservas | ✅ Hecho |
 | Asistente por WhatsApp (con un simulador) | ✅ Hecho |
+| Visibilidad en Google y en asistentes de IA: datos estructurados, mapa del sitio, llms.txt y pestaña «Visibilidad» con la ficha para Google Business | ✅ Hecho |
 | Demo pública sin registro (entrar como dueño o como cliente), con dos meses de reservas inventadas y reinicio cada noche | ✅ Hecho |
 
 ## Negocios de la demo
@@ -92,6 +93,14 @@ El mismo asistente puede contestar en el WhatsApp del negocio. Para probarlo sin
 - Por WhatsApp nadie ha iniciado sesión, así que el asistente informa y busca huecos, y para reservar manda el enlace a la web. En el simulador, si has entrado con tu cuenta, también reserva por ti (la reserva queda con origen `simulador`).
 - Para conectarlo a un número de verdad: una app de Meta con WhatsApp Cloud API, el webhook apuntando a `/api/whatsapp` y las variables `WHATSAPP_*` de `.env.example`. El webhook comprueba la firma de cada aviso (`X-Hub-Signature-256`), contesta enseguida y responde después. El número de quien escribe no se guarda, solo una huella.
 - Lo que falta para usarlo con clientes de verdad (no se ha probado con un número real): descartar avisos repetidos de Meta por su id, y pasar las respuestas a una cola (Cloudflare Queues), porque Cloudflare solo deja unos 30 segundos de trabajo después de contestar al aviso.
+
+### Visibilidad en Google y en asistentes de IA
+
+- La web de cada negocio lleva datos estructurados de schema.org (`HairSalon`, `Physiotherapy`, `AutoRepair`, `ExerciseGym`…) con dirección, teléfono, horario, servicios con precio, botón de reservar (`ReserveAction`) y preguntas frecuentes, además de título, descripción y enlace canónico.
+- `/sitemap.xml` y `/robots.txt`: se puede leer todo menos el panel y la API, y se nombra a los buscadores de ChatGPT, Claude y Perplexity. `/llms.txt` y `/n/<negocio>/llms.txt` resumen cada negocio en texto para asistentes de IA.
+- Pestaña **Visibilidad** del panel: una puntuación con lo que le falta al negocio, la ficha lista para copiar en Google Business, Bing Places y Apple, el enlace de reservas para pegar en Google y el enlace directo para pedir reseñas (con el Place ID).
+- Los negocios de la demo son ficticios: llevan `noindex` y no salen en el mapa del sitio.
+- Lo que no se automatiza: verificar el perfil de Google Business (lo hace el dueño), el dominio propio y dar de alta la web en Search Console y Bing Webmaster Tools.
 
 ## Cómo está hecho
 

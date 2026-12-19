@@ -156,3 +156,17 @@ export const esquemaDatosNegocio = z.object({
 
 /** Un id suelto que llega en un formulario (para borrar o desactivar algo). */
 export const esquemaId = z.object({ id });
+
+/** Perfil de Google del negocio (pestaña Visibilidad). Vacío = quitarlo. */
+export const esquemaGoogle = z.object({
+  perfil: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((v) => v === "" || /^https:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+|goo\.gl|g\.page|maps\.app\.goo\.gl)\//i.test(v), "Pega el enlace de tu perfil de Google"),
+  placeId: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((v) => v === "" || /^[A-Za-z0-9_-]{10,200}$/.test(v), "El Place ID solo lleva letras, números, - y _"),
+});

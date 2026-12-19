@@ -176,7 +176,7 @@ export function AvisoSoloLectura() {
   );
 }
 
-export type PestanaNegocio = "resumen" | "agenda" | "clientes" | "estadisticas" | "cobros" | "servicios" | "horario" | "equipo" | "datos";
+export type PestanaNegocio = "resumen" | "agenda" | "clientes" | "estadisticas" | "cobros" | "servicios" | "horario" | "equipo" | "datos" | "visibilidad";
 
 const PESTANAS: { clave: PestanaNegocio; texto: string; ruta: string; soloDuenio: boolean }[] = [
   { clave: "resumen", texto: "Resumen", ruta: "", soloDuenio: false },
@@ -188,6 +188,7 @@ const PESTANAS: { clave: PestanaNegocio; texto: string; ruta: string; soloDuenio
   { clave: "horario", texto: "Horario", ruta: "/horario", soloDuenio: true },
   { clave: "equipo", texto: "Equipo", ruta: "/equipo", soloDuenio: true },
   { clave: "datos", texto: "Datos y web", ruta: "/datos", soloDuenio: true },
+  { clave: "visibilidad", texto: "Visibilidad", ruta: "/visibilidad", soloDuenio: true },
 ];
 
 /** Pestañas de un negocio en el panel. Las de gestión solo las ve el dueño. */

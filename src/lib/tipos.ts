@@ -43,6 +43,8 @@ export type Contenido = {
   faq?: { pregunta: string; respuesta: string }[];
   reserva?: { titulo: string; texto: string };
   textosServicios?: { titulo: string; subtitulo: string; nota: string };
+  /** Perfil del negocio en Google (lo rellena el dueño en la pestaña Visibilidad). */
+  google?: { perfil?: string; placeId?: string };
 };
 
 export type Negocio = {

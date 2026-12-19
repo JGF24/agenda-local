@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { BotonReservar, MarcoNegocio } from "@/components/marco-negocio";
+import { ProximosHuecos } from "@/components/proximos-huecos";
+import { datosEstructurados, jsonLd, sitioUrl } from "@/lib/visibilidad";
 import { fichaNegocio } from "@/lib/datos";
 import { abiertoAhora, agrupar, duracion, horaCorta, precioServicio } from "@/lib/formato";
 import { DIAS_SEMANA, NOMBRE_SECTOR, type FichaNegocio } from "@/lib/tipos";
@@ -14,7 +16,16 @@ import { DIAS_SEMANA, NOMBRE_SECTOR, type FichaNegocio } from "@/lib/tipos";
 export async function generateMetadata({ params }: PageProps<"/n/[slug]">): Promise<Metadata> {
   const negocio = await fichaNegocio((await params).slug);
   if (!negocio) return { title: "Negocio no encontrado" };
-  return { title: { absolute: `${negocio.nombre} · ${NOMBRE_SECTOR[negocio.sector]}` }, description: negocio.descripcion };
+  const titulo = `${negocio.nombre} · ${NOMBRE_SECTOR[negocio.sector]}${negocio.ciudad ? ` en ${negocio.ciudad}` : ""}`;
+  const web = `${sitioUrl()}/n/${negocio.slug}`;
+  return {
+    title: { absolute: titulo },
+    description: negocio.descripcion,
+    alternates: { canonical: web },
+    openGraph: { type: "website", locale: "es_ES", url: web, siteName: negocio.nombre, title: titulo, description: negocio.descripcion },
+    // Los negocios de la demo son inventados: no deben salir en los buscadores.
+    robots: negocio.demo ? { index: false, follow: true } : undefined,
+  };
 }
 
 export default function PaginaNegocio({ params }: PageProps<"/n/[slug]">) {
@@ -43,6 +54,9 @@ async function WebNegocio({ params }: { params: PageProps<"/n/[slug]">["params"]
         </nav>
       }
     >
+      {datosEstructurados(negocio).map((datos, i) => (
+        <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(datos) }} />
+      ))}
       <Portada negocio={negocio} />
       <Servicios negocio={negocio} />
       <Sobre negocio={negocio} />
@@ -57,34 +71,39 @@ function Portada({ negocio }: { negocio: FichaNegocio }) {
   const hero = negocio.contenido.hero;
   const abierto = abiertoAhora(negocio.horario, negocio.zona_horaria);
   return (
-    <section className="mx-auto max-w-5xl px-4 py-16 sm:py-24">
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="font-semibold text-[var(--n-primario)]">{hero?.etiqueta ?? `${NOMBRE_SECTOR[negocio.sector]} · ${negocio.ciudad}`}</span>
-        <span
-          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-            abierto ? "bg-emerald-500/15 text-emerald-600" : "bg-[var(--n-superficie)] text-[var(--n-suave)]"
-          }`}
-        >
-          {abierto ? "Abierto ahora" : "Cerrado ahora"}
-        </span>
+    <section className="mx-auto grid max-w-5xl items-center gap-10 px-4 py-16 sm:py-24 lg:grid-cols-[1fr_22rem]">
+      <div>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="font-semibold text-[var(--n-primario)]">{hero?.etiqueta ?? `${NOMBRE_SECTOR[negocio.sector]} · ${negocio.ciudad}`}</span>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+              abierto ? "bg-emerald-500/15 text-emerald-600" : "bg-[var(--n-superficie)] text-[var(--n-suave)]"
+            }`}
+          >
+            {abierto ? "Abierto ahora" : "Cerrado ahora"}
+          </span>
+        </div>
+        <h1 className="mt-4 font-[family-name:var(--n-titulos)] text-4xl font-bold leading-tight sm:text-6xl">
+          {hero?.titulo ?? negocio.nombre}
+        </h1>
+        <p className="mt-5 max-w-2xl text-lg text-[var(--n-suave)]">{hero?.subtitulo ?? negocio.descripcion}</p>
+        <div className="mt-8">
+          <BotonReservar negocio={negocio} />
+        </div>
+        {hero?.destacados?.length ? (
+          <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[var(--n-suave)]">
+            {hero.destacados.map((d) => (
+              <li key={d} className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--n-acento)]" />
+                {d}
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
-      <h1 className="mt-4 max-w-3xl font-[family-name:var(--n-titulos)] text-4xl font-bold leading-tight sm:text-6xl">
-        {hero?.titulo ?? negocio.nombre}
-      </h1>
-      <p className="mt-5 max-w-2xl text-lg text-[var(--n-suave)]">{hero?.subtitulo ?? negocio.descripcion}</p>
-      <div className="mt-8">
-        <BotonReservar negocio={negocio} />
-      </div>
-      {hero?.destacados?.length ? (
-        <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[var(--n-suave)]">
-          {hero.destacados.map((d) => (
-            <li key={d} className="flex items-center gap-2">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--n-acento)]" />
-              {d}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <Suspense fallback={<div aria-hidden className="h-72 animate-pulse rounded-3xl bg-[var(--n-superficie)]" />}>
+        <ProximosHuecos negocio={negocio} />
+      </Suspense>
     </section>
   );
 }
