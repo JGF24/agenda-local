@@ -1,6 +1,6 @@
 import "server-only";
 import { crearClienteServidor } from "./supabase/servidor";
-import type { ClaseSemanal, ClienteNegocio, CobroNegocio, EstadisticasNegocio, MiembroEquipo, Negocio, RecursoPanel, ServicioPanel, TramoPanel } from "./tipos";
+import type { ClaseSemanal, ClienteNegocio, CobroNegocio, EstadisticasNegocio, FichaNegocio, MiembroEquipo, Negocio, RecursoPanel, ServicioPanel, TramoPanel } from "./tipos";
 
 /**
  * Lecturas del panel de gestión. Van con la sesión del dueño, así que la base
@@ -113,4 +113,19 @@ export async function cobrosDelNegocio(negocio: string): Promise<CobroNegocio[]>
     "los cobros",
   );
   return datos as unknown as CobroNegocio[];
+}
+
+/** Todo lo que se mira en la pestaña Visibilidad, también si la web aún no está publicada. Solo lo activo. */
+export async function fichaParaVisibilidad(negocio: string): Promise<FichaNegocio> {
+  const supabase = await crearClienteServidor();
+  const fila = comprobar(
+    await supabase
+      .from("negocios")
+      .select("id, slug, nombre, sector, ciudad, direccion, telefono, email, descripcion, zona_horaria, horas_cancelacion, tema, contenido, publicado, demo")
+      .eq("id", negocio)
+      .single(),
+    "los datos del negocio",
+  ) as unknown as Negocio;
+  const [servicios, horario] = await Promise.all([serviciosDelNegocio(negocio), horarioDelNegocio(negocio)]);
+  return { ...fila, contenido: fila.contenido ?? {}, servicios: servicios.filter((s) => s.activo), recursos: [], horario: horario.tramos };
 }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { BotonReservar, MarcoNegocio } from "@/components/marco-negocio";
 import { ProximosHuecos } from "@/components/proximos-huecos";
+import { datosEstructurados, jsonLd, sitioUrl } from "@/lib/visibilidad";
 import { fichaNegocio } from "@/lib/datos";
 import { abiertoAhora, agrupar, duracion, horaCorta, precioServicio } from "@/lib/formato";
 import { DIAS_SEMANA, NOMBRE_SECTOR, type FichaNegocio } from "@/lib/tipos";
@@ -15,7 +16,16 @@ import { DIAS_SEMANA, NOMBRE_SECTOR, type FichaNegocio } from "@/lib/tipos";
 export async function generateMetadata({ params }: PageProps<"/n/[slug]">): Promise<Metadata> {
   const negocio = await fichaNegocio((await params).slug);
   if (!negocio) return { title: "Negocio no encontrado" };
-  return { title: { absolute: `${negocio.nombre} · ${NOMBRE_SECTOR[negocio.sector]}` }, description: negocio.descripcion };
+  const titulo = `${negocio.nombre} · ${NOMBRE_SECTOR[negocio.sector]}${negocio.ciudad ? ` en ${negocio.ciudad}` : ""}`;
+  const web = `${sitioUrl()}/n/${negocio.slug}`;
+  return {
+    title: { absolute: titulo },
+    description: negocio.descripcion,
+    alternates: { canonical: web },
+    openGraph: { type: "website", locale: "es_ES", url: web, siteName: negocio.nombre, title: titulo, description: negocio.descripcion },
+    // Los negocios de la demo son inventados: no deben salir en los buscadores.
+    robots: negocio.demo ? { index: false, follow: true } : undefined,
+  };
 }
 
 export default function PaginaNegocio({ params }: PageProps<"/n/[slug]">) {
@@ -44,6 +54,9 @@ async function WebNegocio({ params }: { params: PageProps<"/n/[slug]">["params"]
         </nav>
       }
     >
+      {datosEstructurados(negocio).map((datos, i) => (
+        <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(datos) }} />
+      ))}
       <Portada negocio={negocio} />
       <Servicios negocio={negocio} />
       <Sobre negocio={negocio} />

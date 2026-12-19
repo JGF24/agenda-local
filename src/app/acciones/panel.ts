@@ -11,6 +11,7 @@ import {
   esquemaClase,
   esquemaDatosNegocio,
   esquemaEmpleado,
+  esquemaGoogle,
   esquemaId,
   esquemaMiembro,
   esquemaRecurso,
@@ -27,7 +28,7 @@ import {
  *   4. vuelven a la página con ?ok=codigo o ?error=codigo (ver AvisoPanel).
  */
 
-type Seccion = "servicios" | "horario" | "equipo" | "datos" | "cobros";
+type Seccion = "servicios" | "horario" | "equipo" | "datos" | "cobros" | "visibilidad";
 
 async function deDuenio(datos: FormData, seccion: Seccion) {
   const slug = esquemaSlug.safeParse(datos.get("slug"));
@@ -222,6 +223,17 @@ export async function guardarDatos(datos: FormData) {
     pagina,
   );
   const { error } = await supabase.from("negocios").update(ficha).eq("id", negocio.id);
+  terminar(pagina, error, "guardado");
+}
+
+/** Guarda el enlace del perfil de Google y el Place ID dentro de «contenido». */
+export async function guardarGoogle(datos: FormData) {
+  const { negocio, pagina, supabase } = await deDuenio(datos, "visibilidad");
+  const google = validar(esquemaGoogle, campos(datos, ["perfil", "placeId"]), pagina);
+  const { data, error: errorLeer } = await supabase.from("negocios").select("contenido").eq("id", negocio.id).single();
+  if (errorLeer) terminar(pagina, errorLeer, "guardado");
+  const contenido = { ...((data?.contenido as Record<string, unknown> | null) ?? {}), google: { perfil: google.perfil || undefined, placeId: google.placeId || undefined } };
+  const { error } = await supabase.from("negocios").update({ contenido }).eq("id", negocio.id);
   terminar(pagina, error, "guardado");
 }
 
