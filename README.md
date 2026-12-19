@@ -57,6 +57,7 @@ Cada negocio tiene unos 80 clientes inventados y reservas de los últimos 60 dí
 
 Las cuentas de demostración las comparte todo el mundo y su clave es pública. Las protege la base de datos, no la clave:
 - un trigger en cada tabla del negocio les impide escribir, venga de la web, de la API o de una función, y solo pueden reservar y cancelar;
+- no pueden cambiar su contraseña ni su email (el trigger `fijar_cuentas_demo` de `auth.users` lo impide, porque su clave es pública; para cambiarla tú, desactívalo un momento),
 - solo ven perfiles de demostración: si una persona real reserva en un negocio de ejemplo, quien pruebe la demo no ve su email ni su teléfono.
 
 ### Cobros con Stripe
@@ -120,7 +121,7 @@ Aunque alguien se salte la web y llame a la base de datos directamente, no puede
 
 Solo se reserva y se cancela con funciones de la base de datos (`reservar_cita`, `reservar_plaza`, `cancelar_reserva`), que devuelven un código (`ok`, `ocupado`, `completa`…) y comprueban todas las reglas: horario, futuro, servicio reservable, una plaza por persona y como mucho 5 reservas pendientes por persona en cada negocio. Cada cliente ve sus reservas; el equipo, las de su negocio.
 
-El dueño gestiona su negocio desde el panel (servicios, horario, equipo y datos). Lo que tiene reservas no se borra, se desactiva, para no perder el historial. Al equipo se añade a alguien que ya tiene cuenta, por su email (`anadir_empleado`), y al cambiar el horario de clases `rehacer_sesiones` pone al día las próximas sesiones sin tocar las que ya tienen reservas.
+El dueño gestiona su negocio desde el panel (servicios, horario, equipo y datos). Lo que tiene reservas no se borra, se desactiva, para no perder el historial. Al equipo se invita a alguien por su email (`anadir_empleado`): la invitación no dice si ese email tiene cuenta, y esa persona entra en el equipo cuando la acepta desde su panel (`aceptar_invitacion`); hasta entonces el dueño no ve sus datos. Una web nueva no se publica hasta que la aprueba Agenda Local: el dueño marca «Publicar» y queda pendiente (`pide_publicar`) hasta que se pone `aprobado = true` en Supabase (la aprobación revisa la primera publicación; los cambios posteriores del dueño no se vuelven a revisar). Al cambiar el horario de clases `rehacer_sesiones` pone al día las próximas sesiones sin tocar las que ya tienen reservas.
 
 Los clientes (`clientes_negocio`) los ve todo el equipo; las estadísticas (`estadisticas_negocio`: reservas, cancelaciones, lo facturado estimado, ocupación de las clases y el reparto por día, servicio y profesional) solo el dueño.
 

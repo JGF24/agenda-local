@@ -51,7 +51,15 @@ export default async function Datos({ params, searchParams }: PageProps<"/panel/
             Si un cliente pagó al reservar y cancela con al menos estas horas de antelación, se le devuelve el pago. Si cancelas tú, se devuelve siempre.
           </p>
           <div className="sm:col-span-2">
-            <CasillaPanel etiqueta="Web publicada (cualquiera puede verla y reservar)" name="publicado" prefijo={p} defaultChecked={datos.publicado} />
+            <CasillaPanel
+              etiqueta={datos.aprobado ? "Web publicada (cualquiera puede verla y reservar)" : "Publicar la web (la revisamos antes de que se vea)"}
+              name="publicado"
+              prefijo={p}
+              defaultChecked={datos.publicado || Boolean(datos.pide_publicar)}
+            />
+            {datos.pide_publicar && !datos.publicado ? (
+              <p className="mt-1 text-sm font-medium text-marca">Pendiente de revisión: tu web se publicará en cuanto la aprobemos.</p>
+            ) : null}
             <p className="mt-1 text-xs text-suave">
               Tu web está en{" "}
               <Link href={`/n/${slug}`} className="font-semibold text-marca hover:underline">

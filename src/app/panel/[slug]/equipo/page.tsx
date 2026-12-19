@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { anadirEmpleado, asignarServicios, borrarRecurso, guardarRecurso, quitarMiembro } from "@/app/acciones/panel";
+import { anadirEmpleado, asignarServicios, borrarRecurso, guardarRecurso, quitarMiembro, retirarInvitacion } from "@/app/acciones/panel";
 import { AvisoPanel, AvisoSoloLectura, BotonGuardar, BotonQuitar, CampoPanel, CasillaPanel, Ocultos, PestanasNegocio, SelectorPanel } from "@/components/panel";
 import { EtiquetaRol, Tarjeta, Titulo } from "@/components/ui";
 import { exigirPapel, SOLO_DUENIO } from "@/lib/auth";
-import { equipoDelNegocio, recursosDelNegocio, serviciosDelNegocio } from "@/lib/panel";
+import { equipoDelNegocio, invitacionesDelNegocio, recursosDelNegocio, serviciosDelNegocio } from "@/lib/panel";
 import { NOMBRE_TIPO_RECURSO, type RecursoPanel, type ServicioPanel, type TipoRecurso } from "@/lib/tipos";
 
 export const metadata: Metadata = { title: "Equipo" };
@@ -16,10 +16,11 @@ export const metadata: Metadata = { title: "Equipo" };
 export default async function Equipo({ params, searchParams }: PageProps<"/panel/[slug]/equipo">) {
   const [{ slug }, busqueda] = await Promise.all([params, searchParams]);
   const { negocio, usuario } = await exigirPapel(slug, SOLO_DUENIO);
-  const [recursos, servicios, personas] = await Promise.all([
+  const [recursos, servicios, personas, invitaciones] = await Promise.all([
     recursosDelNegocio(negocio.id),
     serviciosDelNegocio(negocio.id),
     equipoDelNegocio(negocio.id),
+    invitacionesDelNegocio(negocio.id),
   ]);
   const citas = servicios.filter((s) => s.tipo === "cita");
 
@@ -80,8 +81,22 @@ export default async function Equipo({ params, searchParams }: PageProps<"/panel
                   ) : null}
                 </li>
               ))}
+            {invitaciones.map((i) => (
+              <li key={`i${i.id}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <span>
+                  <span className="font-medium">{i.email}</span>{" "}
+                  <span className="rounded-full bg-panel-2 px-2 py-0.5 text-xs text-suave">Invitación pendiente</span>
+                </span>
+                <BotonQuitar accion={retirarInvitacion} slug={slug} id={i.id} etiqueta={`Retirar la invitación a ${i.email}`}>
+                  Retirar
+                </BotonQuitar>
+              </li>
+            ))}
           </ul>
-          <form action={anadirEmpleado} className="mt-4 flex flex-wrap items-end gap-3 border-t border-borde pt-4">
+          <p className="mt-4 text-sm text-suave">
+            Invita a alguien con el email de su cuenta en Agenda Local. Verá la invitación al entrar en su panel y tendrá acceso cuando la acepte.
+          </p>
+          <form action={anadirEmpleado} className="mt-3 flex flex-wrap items-end gap-3 border-t border-borde pt-4">
             <Ocultos slug={slug} />
             <CampoPanel
               etiqueta="Email de su cuenta en Agenda Local"
@@ -93,7 +108,7 @@ export default async function Equipo({ params, searchParams }: PageProps<"/panel
               autoComplete="off"
               className="min-w-64 flex-1"
             />
-            <BotonGuardar>Dar acceso</BotonGuardar>
+            <BotonGuardar>Invitar</BotonGuardar>
           </form>
         </Tarjeta>
       </section>
