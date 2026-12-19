@@ -265,6 +265,10 @@ describe("formato de WhatsApp", () => {
 
   it("no deja pasar enlaces a otras webs", () => {
     expect(aWhatsapp("[Paga aquí](https://malo.test/x) o [aquí](//malo.test)", "https://demo.test")).toBe("Paga aquí o aquí");
+    expect(aWhatsapp("Entra en https://malo.test/x o www.malo.test, o en https://demo.test/n/a", "https://demo.test")).toBe(
+      "Entra en (enlace quitado) o (enlace quitado) o en https://demo.test/n/a",
+    );
+    expect(aWhatsapp("[https://malo.test](/n/a)", "https://demo.test")).toBe("(enlace quitado): https://demo.test/n/a");
   });
 });
 

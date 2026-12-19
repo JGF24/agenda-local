@@ -100,8 +100,9 @@ as $$
   select i.empieza, r.id, r.nombre, p.id, p.nombre
     from inicios i
     cross join lateral public.recursos_del_servicio(i.servicio_id) r
+    -- El primer puesto libre y cuántos quedan libres a esa hora.
     left join lateral (
-      select e.id, e.nombre
+      select e.id, e.nombre, count(*) over () as libres
         from public.puestos_del_servicio(i.servicio_id) e
        where not exists (
          select 1 from public.reservas x
@@ -112,13 +113,25 @@ as $$
        order by e.orden, e.id
        limit 1
     ) p on true
+    -- Citas de antes de usar puestos (o que no cupieron): no tienen puesto, pero
+    -- ocupan uno igual, así que se descuentan de los libres.
+    cross join lateral (
+      select count(*) as n
+        from public.reservas x
+        join public.servicios sx on sx.id = i.servicio_id
+       where i.usa_puesto
+         and x.negocio_id = sx.negocio_id
+         and x.puesto_id is null and x.recurso_id is not null
+         and x.estado = 'confirmada'
+         and tstzrange(x.empieza, x.termina) && tstzrange(i.empieza, i.empieza + make_interval(mins => i.duracion))
+    ) sin_puesto
    where not exists (
      select 1 from public.reservas x
       where x.recurso_id = r.id
         and x.estado = 'confirmada'
         and tstzrange(x.empieza, x.termina) && tstzrange(i.empieza, i.empieza + make_interval(mins => i.duracion))
    )
-     and (not i.usa_puesto or p.id is not null)
+     and (not i.usa_puesto or (p.id is not null and p.libres > sin_puesto.n))
    order by i.empieza, r.orden, r.id;
 $$;
 
@@ -144,6 +157,7 @@ declare
   v_servicio record;
   v_hueco record;
   v_reserva bigint;
+  v_intento integer;
   v_origen text := case when p_origen in ('web', 'asistente', 'whatsapp', 'simulador') then p_origen else 'web' end;
 begin
   if v_usuario is null then
@@ -159,29 +173,38 @@ begin
     return 'no_existe';
   end if;
 
-  select h.recurso_id, h.puesto_id into v_hueco
-    from public.huecos_libres(p_servicio, (p_empieza at time zone v_servicio.zona_horaria)::date) h
-   where h.empieza = p_empieza and (p_recurso is null or h.recurso_id = p_recurso)
-   limit 1;
-  if v_hueco.recurso_id is null then
-    return 'hueco_no_valido';
-  end if;
-
   if public.demasiadas_reservas(v_servicio.negocio_id, v_usuario) then
+    -- Solo si el hueco existe: si no, se dice que no vale.
+    if not exists (select 1 from public.huecos_libres(p_servicio, (p_empieza at time zone v_servicio.zona_horaria)::date) h
+                    where h.empieza = p_empieza and (p_recurso is null or h.recurso_id = p_recurso)) then
+      return 'hueco_no_valido';
+    end if;
     return 'limite';
   end if;
-  perform public.apuntar_cliente(v_servicio.negocio_id, v_usuario);
 
-  begin
-    insert into public.reservas (negocio_id, servicio_id, cliente_id, recurso_id, puesto_id, empieza, termina, origen)
-    values (v_servicio.negocio_id, p_servicio, v_usuario, v_hueco.recurso_id, v_hueco.puesto_id,
-            p_empieza, p_empieza + make_interval(mins => v_servicio.duracion), v_origen)
-    returning id into v_reserva;
-  exception when exclusion_violation then
-    -- Otra persona ha cogido ese profesional o ese puesto justo a la vez.
-    return 'ocupado';
-  end;
-  return public.preparar_pago(v_reserva);
+  -- Si otra persona coge justo a la vez el mismo profesional o puesto, la tabla
+  -- lo impide; se vuelve a mirar (ya con su reserva) por si queda otro puesto.
+  for v_intento in 1..3 loop
+    select h.recurso_id, h.puesto_id into v_hueco
+      from public.huecos_libres(p_servicio, (p_empieza at time zone v_servicio.zona_horaria)::date) h
+     where h.empieza = p_empieza and (p_recurso is null or h.recurso_id = p_recurso)
+     limit 1;
+    if not found then
+      return case when v_intento = 1 then 'hueco_no_valido' else 'ocupado' end;
+    end if;
+
+    perform public.apuntar_cliente(v_servicio.negocio_id, v_usuario);
+    begin
+      insert into public.reservas (negocio_id, servicio_id, cliente_id, recurso_id, puesto_id, empieza, termina, origen)
+      values (v_servicio.negocio_id, p_servicio, v_usuario, v_hueco.recurso_id, v_hueco.puesto_id,
+              p_empieza, p_empieza + make_interval(mins => v_servicio.duracion), v_origen)
+      returning id into v_reserva;
+      return public.preparar_pago(v_reserva);
+    exception when exclusion_violation then
+      null;
+    end;
+  end loop;
+  return 'ocupado';
 end;
 $$;
 

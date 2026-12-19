@@ -875,6 +875,23 @@ do $$ begin
 exception when exclusion_violation then
   raise notice 'ok: la base de datos impide dos citas solapadas en el mismo elevador';
 end $$;
+-- Citas sin elevador (de antes de tenerlos): también ocupan uno.
+insert into public.reservas (negocio_id, servicio_id, cliente_id, recurso_id, empieza, termina)
+select current_setting('pruebas.taller')::uuid, pg_temp.servicio(current_setting('pruebas.taller'), 'Pre-ITV'),
+       '00000000-0000-4000-8000-0000000000c3', pg_temp.recurso(current_setting('pruebas.taller'), 'Manuel'),
+       pg_temp.a_las('11:00'), pg_temp.a_las('11:45');
+select pg_temp.comprobar(
+  exists (select 1 from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.taller'), 'Cambio de aceite y filtro'), current_setting('pruebas.martes')::date)
+           where empieza = pg_temp.a_las('11:00')),
+  'con dos elevadores libres y una cita sin elevador, aún queda hueco');
+insert into public.reservas (negocio_id, servicio_id, cliente_id, recurso_id, empieza, termina)
+select current_setting('pruebas.taller')::uuid, pg_temp.servicio(current_setting('pruebas.taller'), 'Pre-ITV'),
+       '00000000-0000-4000-8000-0000000000c3', pg_temp.recurso(current_setting('pruebas.taller'), 'Iria'),
+       pg_temp.a_las('11:00'), pg_temp.a_las('11:45');
+select pg_temp.comprobar(
+  not exists (select 1 from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.taller'), 'Cambio de aceite y filtro'), current_setting('pruebas.martes')::date)
+               where empieza = pg_temp.a_las('11:00')),
+  'las citas sin elevador cuentan como elevadores ocupados');
 update public.recursos set activo = true
  where negocio_id = current_setting('pruebas.taller')::uuid and nombre = 'Elevador 2';
 select pg_temp.comprobar(public.asignar_puestos_demo() >= 0, 'asignar_puestos_demo se puede volver a ejecutar');

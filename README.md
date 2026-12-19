@@ -91,6 +91,7 @@ El mismo asistente puede contestar en el WhatsApp del negocio. Para probarlo sin
 
 - Por WhatsApp nadie ha iniciado sesión, así que el asistente informa y busca huecos, y para reservar manda el enlace a la web. En el simulador, si has entrado con tu cuenta, también reserva por ti (la reserva queda con origen `simulador`).
 - Para conectarlo a un número de verdad: una app de Meta con WhatsApp Cloud API, el webhook apuntando a `/api/whatsapp` y las variables `WHATSAPP_*` de `.env.example`. El webhook comprueba la firma de cada aviso (`X-Hub-Signature-256`), contesta enseguida y responde después. El número de quien escribe no se guarda, solo una huella.
+- Lo que falta para usarlo con clientes de verdad (no se ha probado con un número real): descartar avisos repetidos de Meta por su id, y pasar las respuestas a una cola (Cloudflare Queues), porque Cloudflare solo deja unos 30 segundos de trabajo después de contestar al aviso.
 
 ## Cómo está hecho
 

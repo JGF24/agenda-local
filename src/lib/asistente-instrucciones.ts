@@ -151,16 +151,23 @@ function trocearRespuestaCruda(texto: string): Trozo[] {
  * Pasa una respuesta al formato de WhatsApp: los enlaces de esta web se
  * escriben como «texto: https://…» (WhatsApp no tiene enlaces con texto), las
  * negritas van con un asterisco y los títulos de Markdown, en negrita.
- * Los enlaces a otras webs se quedan solo con su texto, como en el chat.
+ * Los enlaces a otras webs se quedan solo con su texto, como en el chat, y las
+ * direcciones de otras webs escritas en el texto se quitan (WhatsApp las
+ * convertiría en enlace).
  */
 export function aWhatsapp(texto: string, base: string): string {
   const raiz = base.replace(/\/+$/, "");
   return trocearRespuestaCruda(texto)
-    .map((t) => (t.tipo === "enlace" ? `${t.texto}: ${raiz}${t.ruta}` : t.texto))
+    .map((t) => (t.tipo === "enlace" ? `${quitarDirecciones(t.texto, raiz)}: ${raiz}${t.ruta}` : quitarDirecciones(t.texto, raiz)))
     .join("")
     .replace(/\*\*(.+?)\*\*/g, "*$1*")
     .replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
     .trim();
+}
+
+/** Quita las direcciones (con o sin https://) que no son de esta web. */
+function quitarDirecciones(texto: string, raiz: string): string {
+  return texto.replace(/\b(?:https?:\/\/|www\.)[^\s)]+/gi, (direccion) => (direccion.startsWith(`${raiz}/`) || direccion === raiz ? direccion : "(enlace quitado)"));
 }
 
 /** Una IPv4 tal cual; una IPv6, solo su /64 (los cuatro primeros grupos). */
