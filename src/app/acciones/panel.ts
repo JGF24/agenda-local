@@ -184,8 +184,8 @@ export async function asignarServicios(datos: FormData) {
 }
 
 const MENSAJE_EMPLEADO: Record<string, string> = {
-  no_existe: "sin_cuenta",
   ya_es: "ya_es",
+  demasiadas: "demasiadas",
   tu_mismo: "tu_mismo",
   sin_permiso: "fallo",
 };
@@ -194,8 +194,16 @@ export async function anadirEmpleado(datos: FormData) {
   const { negocio, pagina, supabase } = await deDuenio(datos, "equipo");
   const { email } = validar(esquemaEmpleado, { email: datos.get("email") }, pagina);
   const { data, error } = await supabase.rpc("anadir_empleado", { p_negocio: negocio.id, p_email: email });
-  if (!error && data !== "ok") redirect(`${pagina}?error=${MENSAJE_EMPLEADO[String(data)] ?? "fallo"}`);
-  terminar(pagina, error, "anadido");
+  if (!error && data !== "ok" && data !== "invitado") redirect(`${pagina}?error=${MENSAJE_EMPLEADO[String(data)] ?? "fallo"}`);
+  terminar(pagina, error, data === "invitado" ? "invitado" : "anadido");
+}
+
+/** Retira una invitación al equipo que aún no se ha aceptado. */
+export async function retirarInvitacion(datos: FormData) {
+  const { negocio, pagina, supabase } = await deDuenio(datos, "equipo");
+  const { id } = validar(esquemaId, { id: datos.get("id") }, pagina);
+  const { error } = await supabase.from("invitaciones").delete().eq("negocio_id", negocio.id).eq("id", id);
+  terminar(pagina, error, "retirada");
 }
 
 /** Da de baja a alguien del equipo (deja de ver el panel, pero sus datos se quedan). */
@@ -222,8 +230,9 @@ export async function guardarDatos(datos: FormData) {
     { ...campos(datos, ["nombre", "descripcion", "ciudad", "direccion", "telefono", "email", "horas_cancelacion"]), publicado: datos.get("publicado") },
     pagina,
   );
-  const { error } = await supabase.from("negocios").update(ficha).eq("id", negocio.id);
-  terminar(pagina, error, "guardado");
+  const { data, error } = await supabase.from("negocios").update(ficha).eq("id", negocio.id).select("pide_publicar").maybeSingle();
+  // Si aún no está aprobado, la base de datos deja la web sin publicar y apunta la petición.
+  terminar(pagina, error, ficha.publicado && data?.pide_publicar ? "pendiente" : "guardado");
 }
 
 /** Guarda el enlace del perfil de Google y el Place ID dentro de «contenido». */

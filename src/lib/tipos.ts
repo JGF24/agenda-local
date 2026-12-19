@@ -64,6 +64,10 @@ export type Negocio = {
   contenido: Contenido;
   publicado: boolean;
   demo: boolean;
+  /** Agenda Local ha revisado el negocio y puede publicar su web. */
+  aprobado?: boolean;
+  /** El dueño ha pedido publicar y espera la aprobación. */
+  pide_publicar?: boolean;
 };
 
 /** Lo que sale en el directorio de la portada. */
@@ -217,6 +221,12 @@ export type TramoPanel = Tramo & { id: number };
 
 /** Una clase del horario semanal tipo. */
 export type ClaseSemanal = { id: number; servicio_id: number; recurso_id: number | null; dia_semana: number; hora: string };
+
+/** Una invitación al equipo que aún no se ha aceptado (la ve el dueño). */
+export type InvitacionEquipo = { id: number; email: string; creada: string };
+
+/** Una invitación que ha recibido quien ha entrado (función mis_invitaciones). */
+export type MiInvitacion = { id: number; negocio: string; creada: string };
 
 /** Una persona del equipo (dueño o empleado). */
 export type MiembroEquipo = { usuario_id: string; rol: Rol; activo: boolean; perfil: { nombre: string; email: string; telefono: string } | null };

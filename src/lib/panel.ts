@@ -1,6 +1,6 @@
 import "server-only";
 import { crearClienteServidor } from "./supabase/servidor";
-import type { ClaseSemanal, ClienteNegocio, CobroNegocio, EstadisticasNegocio, FichaNegocio, MiembroEquipo, Negocio, RecursoPanel, ServicioPanel, TramoPanel } from "./tipos";
+import type { ClaseSemanal, ClienteNegocio, CobroNegocio, EstadisticasNegocio, FichaNegocio, InvitacionEquipo, MiembroEquipo, MiInvitacion, Negocio, RecursoPanel, ServicioPanel, TramoPanel } from "./tipos";
 
 /**
  * Lecturas del panel de gestión. Van con la sesión del dueño, así que la base
@@ -66,16 +66,31 @@ export async function equipoDelNegocio(negocio: string): Promise<MiembroEquipo[]
   return datos as unknown as MiembroEquipo[];
 }
 
+/** Invitaciones al equipo que aún nadie ha aceptado. Solo las ve el dueño. */
+export async function invitacionesDelNegocio(negocio: string): Promise<InvitacionEquipo[]> {
+  const supabase = await crearClienteServidor();
+  return comprobar(
+    await supabase.from("invitaciones").select("id, email, creada").eq("negocio_id", negocio).order("creada"),
+    "las invitaciones",
+  ) as InvitacionEquipo[];
+}
+
+/** Invitaciones a equipos que ha recibido quien ha entrado. */
+export async function misInvitaciones(): Promise<MiInvitacion[]> {
+  const supabase = await crearClienteServidor();
+  return comprobar(await supabase.rpc("mis_invitaciones"), "tus invitaciones") as MiInvitacion[];
+}
+
 /** Los datos de contacto de la ficha (la web pública los enseña). */
 export async function datosDelNegocio(negocio: string) {
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase
     .from("negocios")
-    .select("nombre, descripcion, ciudad, direccion, telefono, email, publicado, horas_cancelacion")
+    .select("nombre, descripcion, ciudad, direccion, telefono, email, publicado, horas_cancelacion, aprobado, pide_publicar")
     .eq("id", negocio)
     .single();
   if (error) throw new Error(`No se han podido leer los datos del negocio: ${error.message}`);
-  return data as Pick<Negocio, "nombre" | "descripcion" | "ciudad" | "direccion" | "telefono" | "email" | "publicado" | "horas_cancelacion">;
+  return data as Pick<Negocio, "nombre" | "descripcion" | "ciudad" | "direccion" | "telefono" | "email" | "publicado" | "horas_cancelacion" | "aprobado" | "pide_publicar">;
 }
 
 /** Clientes del negocio con sus visitas. La base de datos exige ser del equipo. */
