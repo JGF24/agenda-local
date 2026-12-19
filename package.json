@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "comprobar": "npm run typecheck && npm run lint && npm test",
     "typecheck": "tsc --noEmit",
     "publicar": "node herramientas/publicar-cloudflare.mjs"
   },

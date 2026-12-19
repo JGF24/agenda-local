@@ -58,6 +58,8 @@ const comando = datos?.tool_input?.command;
 if (typeof comando !== "string" || !comando.trim()) bloquear("no llega ningún comando");
 
 if (/\$\(|`/.test(comando)) bloquear("no se puede ejecutar un comando dentro de otro ($(...) o `...`)");
+if (/[<>]\(/.test(comando)) bloquear("no se puede ejecutar un comando dentro de otro (<(...) o >(...))");
+if (/(^|[\s"'=:\/\\])\.(env(?!\.example)|dev\.vars)/i.test(comando)) bloquear("no se pueden leer archivos de claves (.env*, .dev.vars)");
 if (/<</.test(comando)) bloquear("no se pueden usar heredoc (<<) para pasar scripts");
 // Opciones que hacen que un comando permitido escriba un archivo (git diff --output, vitest --outputFile, pytest --junitxml).
 if (/--(output|junitxml)/i.test(comando)) bloquear("no se pueden usar opciones que escriben archivos (--output…, --junitxml)");
@@ -69,8 +71,10 @@ for (const [, destino] of comando.matchAll(/\d*>>?\s*([^\s;&|]+|&\d)/g)) {
 
 // Cada trozo separado por &&, ||, ; o | (también por saltos de línea) tiene que estar en la lista.
 const trozos = comando
-  .split(/&&|\|\||[;|\n]/)
-  .map((trozo) => trozo.replace(/\d*>>?\s*(&\d|\S+)/g, "").trim())
+  // Primero se quitan las redirecciones, para que el & de 2>&1 no cuente como separador.
+  .replace(/\d*>>?\s*(&\d|[^\s;&|]+)/g, " ")
+  .split(/&&|\|\||[;|&\r\n]/)
+  .map((trozo) => trozo.trim())
   // Las variables delante del comando (CI=1 npm test) no cuentan.
   .map((trozo) => trozo.replace(/^(\w+=\S*\s+)+/, ""))
   .filter(Boolean);

@@ -9,7 +9,15 @@
       "Bash(git status *)",
       "Bash(git diff *)",
       "Bash(git log *)",
-      "Bash(herramientas/probar-base.sh)"
+      "Bash(herramientas/probar-base.sh)",
+      "PowerShell(npm test)",
+      "PowerShell(npm test *)",
+      "PowerShell(npm run typecheck)",
+      "PowerShell(npm run lint)",
+      "PowerShell(npx vitest run *)",
+      "PowerShell(git status *)",
+      "PowerShell(git diff *)",
+      "PowerShell(git log *)"
     ],
     "ask": [
       "Bash(npx supabase db push *)",
@@ -22,17 +30,46 @@
       "Bash(node herramientas/stripe-preparar.mjs *)",
       "Bash(node herramientas/stripe-preparar.mjs)",
       "Bash(node herramientas/stripe-webhook.mjs *)",
-      "Bash(node herramientas/stripe-webhook.mjs)"
-    ],
-    "deny": [
+      "Bash(node herramientas/stripe-webhook.mjs)",
       "Bash(git push)",
       "Bash(git push *)",
+      "PowerShell(npx supabase db push *)",
+      "PowerShell(npx.cmd supabase db push *)",
+      "PowerShell(node herramientas/publicar-cloudflare.mjs *)",
+      "PowerShell(node herramientas/publicar-cloudflare.mjs)",
+      "PowerShell(npm run publicar *)",
+      "PowerShell(npm run publicar)",
+      "PowerShell(npx wrangler deploy *)",
+      "PowerShell(node herramientas/stripe-preparar.mjs *)",
+      "PowerShell(node herramientas/stripe-preparar.mjs)",
+      "PowerShell(node herramientas/stripe-webhook.mjs *)",
+      "PowerShell(node herramientas/stripe-webhook.mjs)",
+      "PowerShell(git push)",
+      "PowerShell(git push *)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)"
+    ],
+    "deny": [
       "Read(.env)",
       "Read(.env.local)",
       "Read(.dev.vars)",
       "Edit(.env)",
       "Edit(.env.local)",
       "Edit(.dev.vars)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/comprobar-al-terminar.mjs\"",
+            "timeout": 600
+          }
+        ]
+      }
     ]
   }
 }
