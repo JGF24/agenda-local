@@ -65,7 +65,7 @@ if (habiaProduccion) throw new Error("Ya existe un .env.production: quítalo ant
 renameSync(LOCAL, APARTE);
 try {
   // Valores que no son secretos y que la web necesita en marcha.
-  const ajustes = ["DEMO_PUBLICA", "SITIO_URL", "WHATSAPP_NEGOCIOS", "WHATSAPP_API_VERSION"].filter((nombre) => entorno[nombre]).map((nombre) => `${nombre}=${entorno[nombre]}`);
+  const ajustes = ["DEMO_PUBLICA", "SITIO_URL", "WHATSAPP_NEGOCIOS", "WHATSAPP_API_VERSION", "NEXT_PUBLIC_TURNSTILE_SITE_KEY"].filter((nombre) => entorno[nombre]).map((nombre) => `${nombre}=${entorno[nombre]}`);
   writeFileSync(PRODUCCION, [...PUBLICAS.map((nombre) => `${nombre}=${entorno[nombre]}`), ...ajustes, ""].join("\n"));
   ejecutar("npx opennextjs-cloudflare build");
 

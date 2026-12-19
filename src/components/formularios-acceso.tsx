@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { iniciarSesion, registrarse } from "@/app/acciones/auth";
 import type { EstadoFormulario } from "@/lib/tipos";
+import { Captcha } from "./captcha";
 import { Aviso, BotonEnviar, Campo } from "./formulario";
 
 const INICIAL: EstadoFormulario = {};
@@ -37,6 +38,8 @@ export function FormularioLogin() {
         required
         error={estado.errores?.clave}
       />
+      {/* Cada intento gasta el token: tras un error se crea otro captcha. */}
+      <Captcha key={JSON.stringify(estado)} />
       <BotonEnviar enviando="Entrando…">Entrar</BotonEnviar>
     </form>
   );
@@ -80,6 +83,7 @@ export function FormularioRegistro() {
         ayuda="Mínimo 8 caracteres."
         error={estado.errores?.clave}
       />
+      <Captcha key={JSON.stringify(estado)} />
       <BotonEnviar enviando="Creando tu cuenta…">Crear cuenta</BotonEnviar>
     </form>
   );
