@@ -99,7 +99,7 @@ export async function misReservas(usuario: string): Promise<MiReserva[]> {
   const { data, error } = await supabase
     .from("reservas")
     .select(
-      "id, empieza, termina, estado, pago_pendiente_hasta, pago:pagos(id, concepto, importe_centimos, estado, stripe_url), negocio:negocios(nombre, slug, zona_horaria, horas_cancelacion), servicio:servicios(nombre), recurso:recursos(nombre)",
+      "id, empieza, termina, estado, pago_pendiente_hasta, pago:pagos(id, concepto, importe_centimos, estado, stripe_url), negocio:negocios(nombre, slug, zona_horaria, horas_cancelacion), servicio:servicios(nombre), recurso:recursos!recurso_id(nombre), puesto:recursos!puesto_id(nombre)",
     )
     .eq("cliente_id", usuario)
     .gte("empieza", desde)
@@ -114,7 +114,7 @@ export async function agendaNegocio(negocio: string, desde: string, hasta: strin
   const { data, error } = await supabase
     .from("reservas")
     .select(
-      "id, empieza, termina, estado, origen, sesion_id, pago_pendiente_hasta, pago:pagos(concepto, importe_centimos, estado), servicio:servicios(nombre), recurso:recursos(nombre), cliente:perfiles(nombre, email, telefono)",
+      "id, empieza, termina, estado, origen, sesion_id, pago_pendiente_hasta, pago:pagos(concepto, importe_centimos, estado), servicio:servicios(nombre), recurso:recursos!recurso_id(nombre), puesto:recursos!puesto_id(nombre), cliente:perfiles(nombre, email, telefono)",
     )
     .eq("negocio_id", negocio)
     .gte("empieza", desde)

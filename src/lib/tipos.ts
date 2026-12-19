@@ -130,7 +130,8 @@ export type EstadoFormulario = {
 };
 
 /** Un hueco libre para una cita. */
-export type Hueco = { empieza: string; recurso_id: number; recurso: string };
+/** Una hora libre con su profesional y, si el negocio usa puestos (elevadores), el puesto que ocuparía. */
+export type Hueco = { empieza: string; recurso_id: number; recurso: string; puesto_id: number | null; puesto: string | null };
 
 /** Una sesión de clase con sus plazas (función sesiones_con_plazas). */
 export type SesionConPlazas = {
@@ -180,6 +181,8 @@ export type MiReserva = {
   negocio: { nombre: string; slug: string; zona_horaria: string; horas_cancelacion: number } | null;
   servicio: { nombre: string } | null;
   recurso: { nombre: string } | null;
+  /** El puesto que ocupa la cita (p. ej. un elevador), si el negocio los usa. */
+  puesto: { nombre: string } | null;
 };
 
 /** Una reserva en la agenda del equipo. */
@@ -194,6 +197,7 @@ export type ReservaAgenda = {
   pago: Pick<PagoReserva, "concepto" | "importe_centimos" | "estado"> | null;
   servicio: { nombre: string } | null;
   recurso: { nombre: string } | null;
+  puesto: { nombre: string } | null;
   cliente: { nombre: string; email: string; telefono: string } | null;
 };
 

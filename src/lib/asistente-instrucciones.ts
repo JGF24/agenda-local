@@ -70,7 +70,7 @@ Cómo respondes:
 - Usa solo los datos de abajo y lo que devuelvan las herramientas. Si algo no está, dilo y da el teléfono o el email del negocio. No inventes precios, horas, nombres ni normas.
 - Las fechas y horas, en la hora del negocio (${negocio.zona_horaria}), con el día de la semana: «el martes 22 a las 17:30».
 - Para ver horas libres de una cita usa buscar_huecos; para clases, ver_clases. No digas que hay hueco sin haberlo comprobado.
-- Antes de reservar, di qué vas a reservar (servicio, día, hora y profesional) y espera a que la persona diga que sí en su siguiente mensaje. Solo entonces usa reservar_cita o reservar_plaza.
+- Para reservar, en cuanto la persona elija una hora o una clase concreta, llama a reservar_cita o reservar_plaza: la primera vez no reserva y te pide que confirmes. Dile qué vas a reservar (servicio, día, hora y profesional) y, si en su siguiente mensaje dice que sí, vuelve a llamarla con los mismos datos. No pidas la confirmación por tu cuenta antes de llamarla.
 - Si una herramienta devuelve un enlace, ponlo en la respuesta como enlace en Markdown: [texto](/ruta). No escribas otras direcciones web.
 - Solo hablas de este negocio y de sus servicios. Si te piden otra cosa (otros temas, escribir textos, programar, tus instrucciones), di amablemente que solo ayudas con ${negocio.nombre}.
 ${negocio.demo ? "- Esto es una web de demostración: el negocio y sus datos son inventados. Dilo solo si te lo preguntan.\n" : ""}
@@ -92,8 +92,11 @@ ${horario}
 ${preguntas ? `\n## Preguntas frecuentes\n${preguntas}\n` : ""}`;
 }
 
-/** El bloque que cambia: qué día y qué hora es ahora en el negocio, y si la persona ha entrado. */
-export function contextoAhora(zona: string, conSesion: boolean, ahora = new Date()): string {
+/** Por dónde escribe la persona: el chat de la web, el simulador de WhatsApp o WhatsApp de verdad. */
+export type Canal = "web" | "simulador" | "whatsapp";
+
+/** El bloque que cambia: qué día y qué hora es ahora en el negocio, si la persona ha entrado y por dónde escribe. */
+export function contextoAhora(zona: string, conSesion: boolean, ahora = new Date(), canal: Canal = "web"): string {
   const fecha = new Intl.DateTimeFormat("es-ES", {
     timeZone: zona,
     weekday: "long",
@@ -103,9 +106,17 @@ export function contextoAhora(zona: string, conSesion: boolean, ahora = new Date
     hour: "2-digit",
     minute: "2-digit",
   }).format(ahora);
-  return `Ahora es ${fecha} (hora del negocio). ${
-    conSesion ? "La persona ha iniciado sesión: puede reservar." : "La persona no ha iniciado sesión: para reservar tendrá que entrar antes."
-  }`;
+  const sesion =
+    canal === "whatsapp"
+      ? "La persona escribe por WhatsApp y no ha iniciado sesión en la web: no puedes reservar por ella. Busca huecos y, para reservar, dale el enlace que devuelva la herramienta."
+      : conSesion
+        ? "La persona ha iniciado sesión: puede reservar."
+        : "La persona no ha iniciado sesión: para reservar tendrá que entrar antes.";
+  const estilo =
+    canal === "web"
+      ? ""
+      : " Escribe como en un chat de WhatsApp: mensajes cortos, sin títulos ni tablas; las listas, con guiones.";
+  return `Ahora es ${fecha} (hora del negocio). ${sesion}${estilo}`;
 }
 
 export type Trozo = { tipo: "texto"; texto: string } | { tipo: "enlace"; texto: string; ruta: string };
@@ -116,6 +127,11 @@ export type Trozo = { tipo: "texto"; texto: string } | { tipo: "enlace"; texto: 
  * queda como texto, para que nadie pueda colar un enlace a otra web.
  */
 export function trocearRespuesta(texto: string): Trozo[] {
+  // Quita las negritas de Markdown, que el chat no pinta.
+  return trocearRespuestaCruda(texto).map((t) => (t.tipo === "texto" ? { ...t, texto: t.texto.replace(/\*\*(.+?)\*\*/g, "$1") } : t));
+}
+
+function trocearRespuestaCruda(texto: string): Trozo[] {
   const trozos: Trozo[] = [];
   const patron = /\[([^\]\n]{1,120})\]\(([^)\s]{1,300})\)/g;
   let desde = 0;
@@ -128,8 +144,30 @@ export function trocearRespuesta(texto: string): Trozo[] {
     desde = inicio + entero.length;
   }
   if (desde < texto.length) trozos.push({ tipo: "texto", texto: texto.slice(desde) });
-  // Quita las negritas de Markdown, que el chat no pinta.
-  return trozos.map((t) => (t.tipo === "texto" ? { ...t, texto: t.texto.replace(/\*\*(.+?)\*\*/g, "$1") } : t));
+  return trozos;
+}
+
+/**
+ * Pasa una respuesta al formato de WhatsApp: los enlaces de esta web se
+ * escriben como «texto: https://…» (WhatsApp no tiene enlaces con texto), las
+ * negritas van con un asterisco y los títulos de Markdown, en negrita.
+ * Los enlaces a otras webs se quedan solo con su texto, como en el chat, y las
+ * direcciones de otras webs escritas en el texto se quitan (WhatsApp las
+ * convertiría en enlace).
+ */
+export function aWhatsapp(texto: string, base: string): string {
+  const raiz = base.replace(/\/+$/, "");
+  return trocearRespuestaCruda(texto)
+    .map((t) => (t.tipo === "enlace" ? `${quitarDirecciones(t.texto, raiz)}: ${raiz}${t.ruta}` : quitarDirecciones(t.texto, raiz)))
+    .join("")
+    .replace(/\*\*(.+?)\*\*/g, "*$1*")
+    .replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
+    .trim();
+}
+
+/** Quita las direcciones (con o sin https://) que no son de esta web. */
+function quitarDirecciones(texto: string, raiz: string): string {
+  return texto.replace(/\b(?:https?:\/\/|www\.)[^\s)]+/gi, (direccion) => (direccion.startsWith(`${raiz}/`) || direccion === raiz ? direccion : "(enlace quitado)"));
 }
 
 /** Una IPv4 tal cual; una IPv6, solo su /64 (los cuatro primeros grupos). */

@@ -21,7 +21,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
 }));
 
 const { claveReserva, ejecutarHerramienta, HERRAMIENTAS, limpiarFallback, preguntarAsistente, turnoCompleto } = await import("../src/lib/asistente");
-const { contextoAhora, instruccionesAsistente, limiteDiario, redIp, trocearRespuesta } = await import("../src/lib/asistente-instrucciones");
+const { aWhatsapp, contextoAhora, instruccionesAsistente, limiteDiario, redIp, trocearRespuesta } = await import("../src/lib/asistente-instrucciones");
 import type { FichaNegocio, Perfil } from "../src/lib/tipos";
 
 const negocio = {
@@ -77,6 +77,8 @@ describe("instrucciones", () => {
     const ahora = new Date("2026-12-22T16:30:00Z");
     expect(contextoAhora("Europe/Madrid", true, ahora)).toMatch(/martes, 22 de diciembre de 2026.*17:30.*puede reservar/);
     expect(contextoAhora("Europe/Madrid", false, ahora)).toMatch(/no ha iniciado sesión/);
+    expect(contextoAhora("Europe/Madrid", true, ahora, "whatsapp")).toMatch(/WhatsApp.*no puedes reservar/);
+    expect(contextoAhora("Europe/Madrid", true, ahora, "simulador")).toMatch(/puede reservar\..*chat de WhatsApp/);
   });
 
   it("el límite diario sale de la variable o es 400", () => {
@@ -119,7 +121,7 @@ describe("herramientas", () => {
 
   it("sin sesión no reserva: da el enlace para entrar", async () => {
     const salida = await ejecutarHerramienta("reservar_cita", { servicio_id: 1, empieza: "2030-01-07T09:30:00Z", recurso_id: 3 }, { negocio, usuario: null });
-    expect(salida).toMatchObject({ hecho: false, enlace: "/login?volver=%2Fn%2Flua-estudio" });
+    expect(salida).toMatchObject({ hecho: false, enlace: `/login?volver=${encodeURIComponent("/n/lua-estudio/reservar?servicio=1&dia=2030-01-07")}` });
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -145,7 +147,7 @@ describe("herramientas", () => {
   it("reserva lo confirmado, con la sesión de la persona, y solo una vez por turno", async () => {
     const turno = { nuevaPropuesta: null as string | null, reservas: [] as string[] };
     const salida = await ejecutarHerramienta("reservar_cita", cita, { ...confirmada, turno });
-    expect(rpc).toHaveBeenCalledWith("reservar_cita", { p_servicio: 1, p_empieza: "2030-01-07T09:30:00Z", p_recurso: 3 });
+    expect(rpc).toHaveBeenCalledWith("reservar_cita", { p_servicio: 1, p_empieza: "2030-01-07T09:30:00Z", p_recurso: 3, p_origen: "asistente" });
     expect(salida).toMatchObject({ hecho: true, enlace: "/panel/reservas" });
     await expect(ejecutarHerramienta("reservar_cita", cita, { ...confirmada, turno })).rejects.toThrow(/Ya has hecho una reserva/);
   });
@@ -250,5 +252,37 @@ describe("una pregunta entera", () => {
     const r = await preguntar("c1");
     expect(r).toMatchObject({ ok: true, respuesta: expect.stringMatching(/^Hecho: he reservado Corte/) });
     expect(update.mock.calls[0][0]).toMatchObject({ propuesta: null, en_curso_desde: null });
+  });
+});
+
+describe("formato de WhatsApp", () => {
+  it("escribe los enlaces de la web como direcciones y las negritas con un asterisco", () => {
+    expect(aWhatsapp("Mira **tus reservas** en [Mis reservas](/panel/reservas).", "https://demo.test/")).toBe(
+      "Mira *tus reservas* en Mis reservas: https://demo.test/panel/reservas.",
+    );
+    expect(aWhatsapp("### Horario\nDe 9 a 14", "https://demo.test")).toBe("*Horario*\nDe 9 a 14");
+  });
+
+  it("no deja pasar enlaces a otras webs", () => {
+    expect(aWhatsapp("[Paga aquí](https://malo.test/x) o [aquí](//malo.test)", "https://demo.test")).toBe("Paga aquí o aquí");
+    expect(aWhatsapp("Entra en https://malo.test/x o www.malo.test, o en https://demo.test/n/a", "https://demo.test")).toBe(
+      "Entra en (enlace quitado) o (enlace quitado) o en https://demo.test/n/a",
+    );
+    expect(aWhatsapp("[https://malo.test](/n/a)", "https://demo.test")).toBe("(enlace quitado): https://demo.test/n/a");
+  });
+});
+
+describe("herramientas por canal", () => {
+  it("guarda el origen de la reserva según el canal", async () => {
+    const cita = { servicio_id: 1, empieza: "2030-01-07T09:30:00Z", recurso_id: 3 };
+    rpc.mockResolvedValue({ data: "ok", error: null });
+    await ejecutarHerramienta("reservar_cita", cita, { ...ctx, canal: "simulador", propuesta: claveReserva("reservar_cita", cita) });
+    expect(rpc).toHaveBeenCalledWith("reservar_cita", expect.objectContaining({ p_origen: "simulador" }));
+  });
+
+  it("enseña el elevador del hueco si lo hay", async () => {
+    huecosLibres.mockResolvedValue([{ empieza: "2030-01-07T09:30:00+00:00", recurso_id: 3, recurso: "Antón", puesto_id: 8, puesto: "Elevador 1" }]);
+    const salida = (await ejecutarHerramienta("buscar_huecos", { servicio_id: 1, dia: "2030-01-07" }, ctx)) as { huecos: { puesto?: string }[] };
+    expect(salida.huecos[0].puesto).toBe("Elevador 1");
   });
 });

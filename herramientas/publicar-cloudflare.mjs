@@ -31,7 +31,7 @@ if (!existsSync(LOCAL) && existsSync(APARTE)) renameSync(APARTE, LOCAL);
 const entorno = leerEntorno();
 const PUBLICAS = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"];
 // Las secretas se mandan solo si están en .env.local: cada módulo añade las suyas (Stripe, bot, Claude).
-const SECRETAS = ["SUPABASE_SECRET_KEY", "STRIPE_SECRET_KEY", "BOT_API_KEY", "ANTHROPIC_API_KEY"];
+const SECRETAS = ["SUPABASE_SECRET_KEY", "STRIPE_SECRET_KEY", "BOT_API_KEY", "ANTHROPIC_API_KEY", "WHATSAPP_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"];
 exigir(entorno, PUBLICAS);
 
 function ejecutar(orden, opciones = {}) {
@@ -65,7 +65,7 @@ if (habiaProduccion) throw new Error("Ya existe un .env.production: quítalo ant
 renameSync(LOCAL, APARTE);
 try {
   // Valores que no son secretos y que la web necesita en marcha.
-  const ajustes = entorno.DEMO_PUBLICA ? [`DEMO_PUBLICA=${entorno.DEMO_PUBLICA}`] : [];
+  const ajustes = ["DEMO_PUBLICA", "WHATSAPP_NEGOCIOS", "WHATSAPP_API_VERSION"].filter((nombre) => entorno[nombre]).map((nombre) => `${nombre}=${entorno[nombre]}`);
   writeFileSync(PRODUCCION, [...PUBLICAS.map((nombre) => `${nombre}=${entorno[nombre]}`), ...ajustes, ""].join("\n"));
   ejecutar("npx opennextjs-cloudflare build");
 

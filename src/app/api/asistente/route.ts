@@ -2,13 +2,15 @@ import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { preguntarAsistente } from "@/lib/asistente";
-import { LIMITES, redIp } from "@/lib/asistente-instrucciones";
+import { aWhatsapp, LIMITES, redIp } from "@/lib/asistente-instrucciones";
 import { obtenerUsuario } from "@/lib/auth";
 import { fichaNegocio } from "@/lib/datos";
 
 /**
- * POST /api/asistente  { slug, conversacion?, mensaje }
+ * POST /api/asistente  { slug, conversacion?, mensaje, canal? }
  * Devuelve { conversacion, respuesta } o { error }.
+ * Con canal «simulador» (el simulador de WhatsApp) la respuesta llega como la
+ * vería WhatsApp: enlaces escritos como direcciones y negritas con un asterisco.
  * El navegador se identifica con la cookie «al_visitante» (aleatoria) para los límites de uso.
  */
 
@@ -18,6 +20,7 @@ const esquema = z.object({
   slug: z.string().regex(/^[a-z0-9-]{1,60}$/),
   conversacion: z.string().uuid().nullish(),
   mensaje: z.string().trim().min(1).max(LIMITES.caracteres),
+  canal: z.enum(["web", "simulador"]).default("web"),
 });
 
 /**
@@ -41,7 +44,7 @@ export async function POST(request: NextRequest) {
 
   const revisado = esquema.safeParse(await request.json().catch(() => null));
   if (!revisado.success) return NextResponse.json({ error: "datos" }, { status: 400 });
-  const { slug, conversacion, mensaje } = revisado.data;
+  const { slug, conversacion, mensaje, canal } = revisado.data;
 
   const negocio = await fichaNegocio(slug);
   if (!negocio) return NextResponse.json({ error: "no_existe" }, { status: 404 });
@@ -61,11 +64,13 @@ export async function POST(request: NextRequest) {
     ip: await huella(ip),
     conversacion: conversacion ?? null,
     texto: mensaje,
+    canal,
   });
 
   if (!resultado.ok) {
     const estado = { no_disponible: 503, limite_conversacion: 429, limite_diario: 429, ocupado: 409, fallo: 502 }[resultado.error];
     return NextResponse.json({ error: resultado.error }, { status: estado });
   }
-  return NextResponse.json({ conversacion: resultado.conversacion, respuesta: resultado.respuesta });
+  const respuesta = canal === "simulador" ? aWhatsapp(resultado.respuesta, request.nextUrl.origin) : resultado.respuesta;
+  return NextResponse.json({ conversacion: resultado.conversacion, respuesta });
 }

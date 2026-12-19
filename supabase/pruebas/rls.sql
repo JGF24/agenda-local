@@ -820,5 +820,92 @@ exception when insufficient_privilege then
   raise notice 'ok: nadie sin sesión crea conversaciones del asistente';
 end $$;
 
+-- ===========================================================================
+-- Taller: cada cita ocupa un mecánico y un elevador
+-- ===========================================================================
+reset role;
+select set_config('pruebas.taller', 'a9e1c1a0-0000-4000-8000-000000000003', false);
+delete from public.reservas where negocio_id = current_setting('pruebas.taller')::uuid;
+-- El taller abre el martes de 8:30 a 13:30. Se dejan solo los elevadores 3 (el de neumáticos) y 1.
+update public.recursos set activo = false
+ where negocio_id = current_setting('pruebas.taller')::uuid and nombre = 'Elevador 2';
+
+select pg_temp.como(null);
+select pg_temp.comprobar(
+  (select bool_and(puesto is not null) from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.taller'), 'Cambio de aceite y filtro'), current_setting('pruebas.martes')::date)),
+  'en el taller cada hueco trae un elevador libre');
+select pg_temp.comprobar(
+  (select array_agg(distinct puesto) from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.taller'), 'Montaje de neumáticos'), current_setting('pruebas.martes')::date)) = array['Elevador 3'],
+  'un servicio con elevador asignado solo usa ese elevador');
+select pg_temp.comprobar(
+  not exists (select 1 from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.lua'), 'Corte y peinado'), current_setting('pruebas.martes')::date) where puesto is not null),
+  'un negocio sin elevadores no usa puestos');
+
+-- Dani ocupa los dos elevadores a las 9:00 con dos cambios de aceite.
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+select pg_temp.comprobar(
+  public.reservar_cita(pg_temp.servicio(current_setting('pruebas.taller'), 'Cambio de aceite y filtro'), pg_temp.a_las('09:00'), pg_temp.recurso(current_setting('pruebas.taller'), 'Antón'), 'simulador') = 'ok',
+  'se reserva un mecánico y un elevador a la vez');
+select pg_temp.comprobar(
+  (select origen = 'simulador' and puesto_id = pg_temp.recurso(current_setting('pruebas.taller'), 'Elevador 1') from public.reservas
+    where negocio_id = current_setting('pruebas.taller')::uuid and recurso_id = pg_temp.recurso(current_setting('pruebas.taller'), 'Antón')),
+  'la reserva guarda el elevador y por dónde llegó');
+select pg_temp.comprobar(
+  public.reservar_cita(pg_temp.servicio(current_setting('pruebas.taller'), 'Cambio de aceite y filtro'), pg_temp.a_las('09:00'), pg_temp.recurso(current_setting('pruebas.taller'), 'Iria'), 'inventado') = 'ok',
+  'con otro mecánico se usa el otro elevador');
+select pg_temp.comprobar(
+  (select origen = 'web' and puesto_id = pg_temp.recurso(current_setting('pruebas.taller'), 'Elevador 3') from public.reservas
+    where negocio_id = current_setting('pruebas.taller')::uuid and recurso_id = pg_temp.recurso(current_setting('pruebas.taller'), 'Iria')),
+  'un origen desconocido cuenta como web');
+select pg_temp.comprobar(
+  not exists (select 1 from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.taller'), 'Cambio de aceite y filtro'), current_setting('pruebas.martes')::date)
+               where empieza = pg_temp.a_las('09:00')),
+  'sin elevador libre no hay hueco aunque quede un mecánico libre');
+select pg_temp.comprobar(
+  public.reservar_cita(pg_temp.servicio(current_setting('pruebas.taller'), 'Montaje de neumáticos'), pg_temp.a_las('09:00'), pg_temp.recurso(current_setting('pruebas.taller'), 'Manuel')) = 'hueco_no_valido',
+  'no se reserva con el mecánico libre y su elevador ocupado');
+
+reset role;
+do $$ begin
+  insert into public.reservas (negocio_id, servicio_id, cliente_id, recurso_id, puesto_id, empieza, termina)
+  select current_setting('pruebas.taller')::uuid, pg_temp.servicio(current_setting('pruebas.taller'), 'Montaje de neumáticos'),
+         '00000000-0000-4000-8000-0000000000d4', pg_temp.recurso(current_setting('pruebas.taller'), 'Manuel'),
+         pg_temp.recurso(current_setting('pruebas.taller'), 'Elevador 3'), pg_temp.a_las('09:15'), pg_temp.a_las('10:00');
+  raise exception 'FALLA: la tabla ha aceptado dos citas en el mismo elevador';
+exception when exclusion_violation then
+  raise notice 'ok: la base de datos impide dos citas solapadas en el mismo elevador';
+end $$;
+-- Citas sin elevador (de antes de tenerlos): también ocupan uno.
+insert into public.reservas (negocio_id, servicio_id, cliente_id, recurso_id, empieza, termina)
+select current_setting('pruebas.taller')::uuid, pg_temp.servicio(current_setting('pruebas.taller'), 'Pre-ITV'),
+       '00000000-0000-4000-8000-0000000000c3', pg_temp.recurso(current_setting('pruebas.taller'), 'Manuel'),
+       pg_temp.a_las('11:00'), pg_temp.a_las('11:45');
+select pg_temp.comprobar(
+  exists (select 1 from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.taller'), 'Cambio de aceite y filtro'), current_setting('pruebas.martes')::date)
+           where empieza = pg_temp.a_las('11:00')),
+  'con dos elevadores libres y una cita sin elevador, aún queda hueco');
+insert into public.reservas (negocio_id, servicio_id, cliente_id, recurso_id, empieza, termina)
+select current_setting('pruebas.taller')::uuid, pg_temp.servicio(current_setting('pruebas.taller'), 'Pre-ITV'),
+       '00000000-0000-4000-8000-0000000000c3', pg_temp.recurso(current_setting('pruebas.taller'), 'Iria'),
+       pg_temp.a_las('11:00'), pg_temp.a_las('11:45');
+select pg_temp.comprobar(
+  not exists (select 1 from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.taller'), 'Cambio de aceite y filtro'), current_setting('pruebas.martes')::date)
+               where empieza = pg_temp.a_las('11:00')),
+  'las citas sin elevador cuentan como elevadores ocupados');
+update public.recursos set activo = true
+ where negocio_id = current_setting('pruebas.taller')::uuid and nombre = 'Elevador 2';
+select pg_temp.comprobar(public.asignar_puestos_demo() >= 0, 'asignar_puestos_demo se puede volver a ejecutar');
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+do $$ begin
+  perform public.asignar_puestos_demo();
+  raise exception 'FALLA: un cliente ha podido asignar puestos de la demo';
+exception when insufficient_privilege then
+  raise notice 'ok: solo la tarea de la demo asigna puestos';
+end $$;
+select pg_temp.como(null);
+select pg_temp.comprobar(
+  (select contenido #>> '{faq,0,respuesta}' like 'Solo en tres servicios%' from public.negocios where slug = 'lua-estudio'),
+  'la FAQ de Lúa Estudio ya avisa de la señal');
+
 reset role;
 \warn 'Todas las pruebas de la base de datos han pasado.'

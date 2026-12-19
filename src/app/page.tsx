@@ -12,6 +12,7 @@ const MODULOS = [
   { titulo: "Cobros", texto: "Pago o señal al reservar con Stripe, y devolución automática si se cancela a tiempo." },
   { titulo: "Panel del negocio", texto: "Agenda del día, clientes, catálogo, horario, equipo y estadísticas, con permisos para cada persona." },
   { titulo: "Asistente con IA", texto: "Responde dudas con los datos del negocio, busca huecos libres y reserva desde el chat de su web." },
+  { titulo: "Asistente por WhatsApp", texto: "El mismo asistente contestando en el WhatsApp del negocio. Pruébalo con el simulador desde la web de cada negocio." },
 ];
 
 export default function Portada() {
