@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abiertoAhora, agrupar, ahoraEn, duracion, horaCorta, mayuscula, precioServicio } from "../src/lib/formato";
+import { abiertoAhora, agrupar, ahoraEn, avisoCobro, centimos, duracion, etiquetaCobro, horaCorta, importeAlReservar, mayuscula, plazoCancelacion, precioServicio } from "../src/lib/formato";
 import type { Tramo } from "../src/lib/tipos";
 
 describe("precio de un servicio", () => {
@@ -68,5 +68,27 @@ describe("mayúscula inicial", () => {
     expect(mayuscula("martes, 15 de diciembre")).toBe("Martes, 15 de diciembre");
     expect(mayuscula("ñu")).toBe("Ñu");
     expect(mayuscula("")).toBe("");
+  });
+});
+
+describe("cobro al reservar", () => {
+  const senal = { cobro: "senal" as const, senal_centimos: 2000, precio: 75 };
+  const total = { cobro: "total" as const, senal_centimos: null, precio: 42.5 };
+  const local = { cobro: "local" as const, senal_centimos: null, precio: 28 };
+
+  it("calcula el importe en céntimos", () => {
+    expect(importeAlReservar(senal)).toBe(2000);
+    expect(importeAlReservar(total)).toBe(4250);
+    expect(importeAlReservar(local)).toBe(0);
+    expect(centimos(4250).replace(/\s/g, " ")).toBe("42,50 €");
+  });
+
+  it("explica qué se paga y cuándo se devuelve", () => {
+    expect(etiquetaCobro(senal)?.replace(/\s/g, " ")).toBe("Señal 20 €");
+    expect(etiquetaCobro(local)).toBeNull();
+    expect(avisoCobro(senal, 24)).toContain("al menos 24 h");
+    expect(avisoCobro(total, 0)).toContain("antes de que empiece");
+    expect(avisoCobro(local, 24)).toBeNull();
+    expect(plazoCancelacion(48)).toBe("2 días");
   });
 });

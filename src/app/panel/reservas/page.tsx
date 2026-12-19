@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AvisoResultado, BotonCancelar } from "@/components/reservas";
+import { AvisoResultado, BotonCancelar, LineaPago } from "@/components/reservas";
 import { Tarjeta, Titulo } from "@/components/ui";
 import { exigirUsuario } from "@/lib/auth";
 import { misReservas } from "@/lib/datos";
@@ -73,6 +73,13 @@ function Detalle({ reserva }: { reserva: MiReserva }) {
   const cuando = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: zona }).format(
     new Date(reserva.empieza),
   );
+  // Hasta cuándo se puede cancelar con devolución (solo si está pagada y aún no ha pasado).
+  const horas = reserva.negocio?.horas_cancelacion ?? 24;
+  const limite = new Date(new Date(reserva.empieza).getTime() - horas * 3600 * 1000);
+  const limiteDevolucion =
+    reserva.estado === "confirmada" && reserva.pago?.estado === "pagado" && limite > new Date()
+      ? new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: zona }).format(limite)
+      : null;
   return (
     <div>
       <p className="font-semibold text-texto">
@@ -90,6 +97,7 @@ function Detalle({ reserva }: { reserva: MiReserva }) {
           </>
         ) : null}
       </p>
+      <LineaPago pago={reserva.pago} cancelada={reserva.estado === "cancelada"} pendienteHasta={reserva.pago_pendiente_hasta} limiteDevolucion={limiteDevolucion} />
     </div>
   );
 }

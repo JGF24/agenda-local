@@ -1,6 +1,6 @@
 import "server-only";
 import { crearClienteServidor } from "./supabase/servidor";
-import type { ClaseSemanal, ClienteNegocio, EstadisticasNegocio, MiembroEquipo, Negocio, RecursoPanel, ServicioPanel, TramoPanel } from "./tipos";
+import type { ClaseSemanal, ClienteNegocio, CobroNegocio, EstadisticasNegocio, MiembroEquipo, Negocio, RecursoPanel, ServicioPanel, TramoPanel } from "./tipos";
 
 /**
  * Lecturas del panel de gestión. Van con la sesión del dueño, así que la base
@@ -17,7 +17,7 @@ export async function serviciosDelNegocio(negocio: string): Promise<ServicioPane
   const datos = comprobar(
     await supabase
       .from("servicios")
-      .select("id, categoria, nombre, descripcion, precio, precio_texto, duracion_min, reservable, tipo, aforo, orden, activo")
+      .select("id, categoria, nombre, descripcion, precio, precio_texto, duracion_min, reservable, tipo, aforo, orden, cobro, senal_centimos, activo")
       .eq("negocio_id", negocio)
       .order("orden")
       .order("id"),
@@ -71,11 +71,11 @@ export async function datosDelNegocio(negocio: string) {
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase
     .from("negocios")
-    .select("nombre, descripcion, ciudad, direccion, telefono, email, publicado")
+    .select("nombre, descripcion, ciudad, direccion, telefono, email, publicado, horas_cancelacion")
     .eq("id", negocio)
     .single();
   if (error) throw new Error(`No se han podido leer los datos del negocio: ${error.message}`);
-  return data as Pick<Negocio, "nombre" | "descripcion" | "ciudad" | "direccion" | "telefono" | "email" | "publicado">;
+  return data as Pick<Negocio, "nombre" | "descripcion" | "ciudad" | "direccion" | "telefono" | "email" | "publicado" | "horas_cancelacion">;
 }
 
 /** Clientes del negocio con sus visitas. La base de datos exige ser del equipo. */
@@ -96,4 +96,21 @@ export async function estadisticasDelNegocio(negocio: string, dias: number): Pro
     facturado: Number(e.facturado),
     por_servicio: e.por_servicio.map((s) => ({ ...s, facturado: Number(s.facturado) })),
   };
+}
+
+/** Los últimos cobros con tarjeta del negocio. La base de datos solo se los enseña a su equipo. */
+export async function cobrosDelNegocio(negocio: string): Promise<CobroNegocio[]> {
+  const supabase = await crearClienteServidor();
+  const datos = comprobar(
+    await supabase
+      .from("pagos")
+      .select(
+        "id, concepto, importe_centimos, estado, stripe_url, creado, pagado_en, devuelto_en, reserva:reservas(empieza, estado, servicio:servicios(nombre)), cliente:perfiles(nombre, email)",
+      )
+      .eq("negocio_id", negocio)
+      .order("creado", { ascending: false })
+      .limit(200),
+    "los cobros",
+  );
+  return datos as unknown as CobroNegocio[];
 }

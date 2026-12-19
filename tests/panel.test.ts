@@ -13,6 +13,8 @@ const servicioBase = {
   aforo: "12",
   reservable: "on",
   activo: "on",
+  cobro: "local",
+  senal: "",
 };
 
 describe("esquemaServicio", () => {
@@ -29,6 +31,8 @@ describe("esquemaServicio", () => {
       aforo: 1, // una cita siempre es para una persona
       reservable: true,
       activo: true,
+      cobro: "local",
+      senal_centimos: null,
     });
   });
 
@@ -42,6 +46,20 @@ describe("esquemaServicio", () => {
     expect(esquemaServicio.safeParse({ ...servicioBase, duracion_min: "2" }).success).toBe(false);
     expect(esquemaServicio.safeParse({ ...servicioBase, tipo: "mesa" }).success).toBe(false);
     expect(esquemaServicio.safeParse({ ...servicioBase, nombre: "  " }).success).toBe(false);
+  });
+
+  it("pasa la señal a céntimos y la ignora si se cobra en el local", () => {
+    expect(esquemaServicio.parse({ ...servicioBase, cobro: "senal", senal: "5.5" })).toMatchObject({ cobro: "senal", senal_centimos: 550 });
+    expect(esquemaServicio.parse({ ...servicioBase, cobro: "local", senal: "5" })).toMatchObject({ cobro: "local", senal_centimos: null });
+    expect(esquemaServicio.parse({ ...servicioBase, cobro: "total" })).toMatchObject({ cobro: "total", senal_centimos: null });
+  });
+
+  it("exige una señal válida y un precio para cobrar al reservar", () => {
+    expect(esquemaServicio.safeParse({ ...servicioBase, cobro: "senal", senal: "" }).error?.issues[0].path).toEqual(["senal"]);
+    expect(esquemaServicio.safeParse({ ...servicioBase, cobro: "senal", senal: "0.2" }).success).toBe(false);
+    expect(esquemaServicio.safeParse({ ...servicioBase, cobro: "senal", senal: "20" }).error?.issues[0].path).toEqual(["senal"]);
+    expect(esquemaServicio.safeParse({ ...servicioBase, cobro: "total", precio: "" }).error?.issues[0].path).toEqual(["precio"]);
+    expect(esquemaServicio.safeParse({ ...servicioBase, cobro: "regalo" }).success).toBe(false);
   });
 });
 
@@ -82,8 +100,9 @@ describe("esquemaEmpleado y esquemaDatosNegocio", () => {
     expect(esquemaEmpleado.parse({ email: " Bea@Ejemplo.COM " })).toEqual({ email: "bea@ejemplo.com" });
   });
   it("permite dejar el email de contacto vacío", () => {
-    const datos = { nombre: "Lúa", descripcion: "", ciudad: "Vigo", direccion: "", telefono: "", email: "", publicado: "on" };
-    expect(esquemaDatosNegocio.parse(datos)).toMatchObject({ email: "", publicado: true });
+    const datos = { nombre: "Lúa", descripcion: "", ciudad: "Vigo", direccion: "", telefono: "", email: "", publicado: "on", horas_cancelacion: "24" };
+    expect(esquemaDatosNegocio.parse(datos)).toMatchObject({ email: "", publicado: true, horas_cancelacion: 24 });
+    expect(esquemaDatosNegocio.safeParse({ ...datos, horas_cancelacion: "200" }).success).toBe(false);
     expect(esquemaDatosNegocio.safeParse({ ...datos, telefono: "abc" }).success).toBe(false);
   });
 });

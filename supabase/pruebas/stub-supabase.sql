@@ -3,6 +3,7 @@
 -- auth.uid() lee el usuario de «request.jwt.claim.sub», como hace Supabase.
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
+do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$;
 
 create schema auth;
 create table auth.users (
@@ -41,7 +42,7 @@ $$;
 
 grant usage on schema auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
-grant usage on schema public to anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
 
 -- Como en Supabase: las tablas nuevas de public nacen con todos los permisos
 -- para anon y authenticated (las migraciones deben quitarlos si no los quieren).

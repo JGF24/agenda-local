@@ -56,6 +56,8 @@ export type Negocio = {
   email: string;
   descripcion: string;
   zona_horaria: string;
+  /** Horas de antelación para cancelar una reserva pagada y que se devuelva el dinero. */
+  horas_cancelacion: number;
   tema: Partial<Tema>;
   contenido: Contenido;
   publicado: boolean;
@@ -77,7 +79,13 @@ export type Servicio = {
   tipo: TipoReserva;
   aforo: number;
   orden: number;
+  /** Cómo se cobra: en el local, una señal al reservar o el total al reservar. */
+  cobro: Cobro;
+  /** Señal en céntimos (solo si cobro = «senal»). */
+  senal_centimos: number | null;
 };
+
+export type Cobro = "local" | "senal" | "total";
 
 export type Recurso = {
   id: number;
@@ -140,13 +148,36 @@ export type SesionConPlazas = {
 
 export type EstadoReserva = "confirmada" | "cancelada";
 
+export type EstadoPago = "pendiente" | "pagado" | "por_devolver" | "devuelto";
+
+/** El pago con tarjeta de una reserva (si el servicio se cobra al reservar). */
+export type PagoReserva = {
+  id: number;
+  concepto: "senal" | "total";
+  importe_centimos: number;
+  estado: EstadoPago;
+  stripe_url: string | null;
+};
+
+/** Un cobro en la lista del panel. */
+export type CobroNegocio = PagoReserva & {
+  creado: string;
+  pagado_en: string | null;
+  devuelto_en: string | null;
+  reserva: { empieza: string; estado: EstadoReserva; servicio: { nombre: string } | null } | null;
+  cliente: { nombre: string; email: string } | null;
+};
+
 /** Una reserva tal como la ve su cliente en «Mis reservas». */
 export type MiReserva = {
   id: number;
   empieza: string;
   termina: string;
   estado: EstadoReserva;
-  negocio: { nombre: string; slug: string; zona_horaria: string } | null;
+  /** Si no es null, la reserva espera el pago hasta esa hora. */
+  pago_pendiente_hasta: string | null;
+  pago: PagoReserva | null;
+  negocio: { nombre: string; slug: string; zona_horaria: string; horas_cancelacion: number } | null;
   servicio: { nombre: string } | null;
   recurso: { nombre: string } | null;
 };
@@ -159,6 +190,8 @@ export type ReservaAgenda = {
   estado: EstadoReserva;
   origen: string;
   sesion_id: number | null;
+  pago_pendiente_hasta: string | null;
+  pago: Pick<PagoReserva, "concepto" | "importe_centimos" | "estado"> | null;
   servicio: { nombre: string } | null;
   recurso: { nombre: string } | null;
   cliente: { nombre: string; email: string; telefono: string } | null;

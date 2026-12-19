@@ -567,5 +567,185 @@ exception when insufficient_privilege then
   raise notice 'ok: la demo solo la reinicia el servidor';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- Cobros: pago o señal al reservar
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+
+-- Un servicio que se cobra al reservar tiene que tener importe.
+select pg_temp.como('00000000-0000-4000-8000-0000000000a1');
+insert into public.servicios (negocio_id, nombre, precio, duracion_min) values (current_setting('pruebas.negocio')::uuid, 'Corte', 15, 30);
+do $$ begin
+  update public.servicios set cobro = 'senal' where nombre = 'Corte' and negocio_id = current_setting('pruebas.negocio')::uuid;
+  raise exception 'FALLA: un servicio pide señal sin decir cuánto';
+exception when check_violation then
+  raise notice 'ok: pedir señal obliga a poner el importe';
+end $$;
+do $$ begin
+  update public.servicios set cobro = 'senal', senal_centimos = 9900 where nombre = 'Corte' and negocio_id = current_setting('pruebas.negocio')::uuid;
+  raise exception 'FALLA: la señal es mayor que el precio';
+exception when check_violation then
+  raise notice 'ok: la señal no puede ser mayor que el precio';
+end $$;
+update public.servicios set cobro = 'senal', senal_centimos = 500 where nombre = 'Corte' and negocio_id = current_setting('pruebas.negocio')::uuid;
+select pg_temp.comprobar((select cobro from public.servicios where nombre = 'Corte' and negocio_id = current_setting('pruebas.negocio')::uuid) = 'senal', 'el dueño pide una señal en un servicio');
+update public.negocios set horas_cancelacion = 48 where id = current_setting('pruebas.negocio')::uuid;
+select pg_temp.comprobar((select horas_cancelacion from public.negocios where id = current_setting('pruebas.negocio')::uuid) = 48, 'el dueño cambia el plazo para cancelar con devolución');
+
+-- Primer hueco libre a partir de pasado mañana (más de 24 h por delante).
+create function pg_temp.reservar_pronto(p_negocio text, p_servicio text) returns text language sql as $$
+  select public.reservar_cita(x.servicio, h.empieza, h.recurso_id)
+    from (select pg_temp.servicio(p_negocio, p_servicio) as servicio) x
+   cross join lateral generate_series(current_date + 2, current_date + 40, interval '1 day') d
+   cross join lateral public.huecos_libres(x.servicio, d::date) h
+   order by h.empieza limit 1;
+$$;
+create function pg_temp.pago(p_resultado text) returns bigint language sql as $$
+  select case when p_resultado like 'pagar:%' then split_part(p_resultado, ':', 2)::bigint end;
+$$;
+create function pg_temp.servidor() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', '', false);
+  execute 'set role service_role';
+end $$;
+-- 03:00 de esta noche (o de mañana): dentro de menos de 24 h y sin nadie más en la agenda.
+create function pg_temp.esta_noche() returns timestamptz language sql as $$
+  select case when x > now() then x else x + interval '1 day' end
+    from (select (current_date + time '03:00') at time zone 'Europe/Madrid' as x) t;
+$$;
+select set_config('pruebas.fisio', (select id::text from public.negocios where slug = 'fisiomar'), false);
+
+-- Carla reserva unas mechas (señal de 20 €): la reserva queda pendiente de pago.
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select set_config('pruebas.pago1', pg_temp.pago(pg_temp.reservar_pronto(current_setting('pruebas.lua'), 'Mechas balayage'))::text, false);
+select pg_temp.comprobar(current_setting('pruebas.pago1') <> '', 'reservar un servicio con señal pide pagar');
+select pg_temp.comprobar(
+  (select p.estado = 'pendiente' and p.concepto = 'senal' and p.importe_centimos = 2000 and r.pago_pendiente_hasta > now()
+     from public.pagos p join public.reservas r on r.id = p.reserva_id where p.id = current_setting('pruebas.pago1')::bigint),
+  'el pago queda pendiente con el importe de la señal y la reserva aparta el hueco');
+select pg_temp.comprobar(
+  not exists (select 1 from public.huecos_libres(pg_temp.servicio(current_setting('pruebas.lua'), 'Mechas balayage'), (select (r.empieza at time zone 'Europe/Madrid')::date from public.pagos p join public.reservas r on r.id = p.reserva_id where p.id = current_setting('pruebas.pago1')::bigint)) h
+               join public.reservas r on r.recurso_id = h.recurso_id and r.empieza = h.empieza
+               join public.pagos p on p.reserva_id = r.id and p.id = current_setting('pruebas.pago1')::bigint),
+  'mientras se paga, nadie más puede coger ese hueco');
+
+-- Nadie con sesión confirma pagos ni los toca.
+do $$ begin
+  perform public.confirmar_pago(current_setting('pruebas.pago1')::bigint, 'cs_test_1', 'pi_test_1', 2000);
+  raise exception 'FALLA: un cliente ha confirmado su propio pago';
+exception when insufficient_privilege then
+  raise notice 'ok: un cliente no puede confirmar su pago';
+end $$;
+do $$ begin
+  update public.pagos set estado = 'pagado' where id = current_setting('pruebas.pago1')::bigint;
+  raise exception 'FALLA: un cliente ha cambiado su pago';
+exception when insufficient_privilege then
+  raise notice 'ok: un cliente no puede cambiar su pago';
+end $$;
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+select pg_temp.comprobar(not exists (select 1 from public.pagos where id = current_setting('pruebas.pago1')::bigint), 'nadie ve los pagos de otra persona');
+
+-- El servidor apunta la sesión de Stripe y confirma el pago cuando Stripe lo dice.
+select pg_temp.servidor();
+select pg_temp.comprobar(
+  (select p.importe_centimos = 2000 and r.id is not null and s.nombre = 'Mechas balayage' and n.slug = 'lua-estudio'
+     from public.pagos p join public.reservas r on r.id = p.reserva_id join public.servicios s on s.id = r.servicio_id join public.negocios n on n.id = r.negocio_id
+    where p.id = current_setting('pruebas.pago1')::bigint),
+  'el servidor lee el pago con su reserva, su servicio y su negocio para crear la sesión de Stripe');
+do $$ begin
+  update public.pagos set estado = 'pagado' where id = current_setting('pruebas.pago1')::bigint;
+  raise exception 'FALLA: el servidor ha cambiado un pago sin pasar por las funciones';
+exception when insufficient_privilege then
+  raise notice 'ok: el servidor solo cambia pagos con las funciones';
+end $$;
+select pg_temp.comprobar(public.vincular_sesion_pago(current_setting('pruebas.pago1')::bigint, 'cs_test_1', 'https://checkout.stripe.com/x') = 'ok', 'el servidor apunta la sesión de Stripe');
+select pg_temp.comprobar(public.vincular_sesion_pago(current_setting('pruebas.pago1')::bigint, 'cs_test_otra', 'https://checkout.stripe.com/y') = 'no_existe', 'un pago no se vincula a dos sesiones');
+select pg_temp.comprobar(public.confirmar_pago(current_setting('pruebas.pago1')::bigint, 'cs_test_otra', 'pi_test_1', 2000) = 'no_existe', 'no se confirma un pago con otra sesión');
+select pg_temp.comprobar(public.confirmar_pago(current_setting('pruebas.pago1')::bigint, 'cs_test_1', 'pi_test_1', 1000) = 'importe', 'no se confirma un pago si el importe no cuadra');
+select pg_temp.comprobar(public.confirmar_pago(current_setting('pruebas.pago1')::bigint, 'cs_test_1', 'pi_test_1', 2000) = 'ok', 'el servidor confirma el pago');
+select pg_temp.comprobar(public.confirmar_pago(current_setting('pruebas.pago1')::bigint, 'cs_test_1', 'pi_test_1', 2000) = 'ya', 'confirmar dos veces el mismo pago no cambia nada');
+
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select pg_temp.comprobar(
+  (select p.estado = 'pagado' and r.pago_pendiente_hasta is null
+     from public.pagos p join public.reservas r on r.id = p.reserva_id where p.id = current_setting('pruebas.pago1')::bigint),
+  'pagada, la reserva queda normal');
+
+-- Cancelar con antelación devuelve la señal.
+select pg_temp.comprobar(
+  public.cancelar_reserva((select reserva_id from public.pagos where id = current_setting('pruebas.pago1')::bigint)) = 'devolver:' || current_setting('pruebas.pago1'),
+  'cancelar a tiempo una reserva pagada pide la devolución');
+select pg_temp.servidor();
+select pg_temp.comprobar(public.marcar_devuelto('pi_test_1') = 'ok', 'el servidor apunta la devolución');
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select pg_temp.comprobar((select estado = 'devuelto' from public.pagos where id = current_setting('pruebas.pago1')::bigint), 'el cliente ve su pago devuelto');
+
+-- Fisioterapia con pago completo; Carla vuelve de Stripe sin pagar y suelta el hueco.
+select set_config('pruebas.pago2', pg_temp.pago(pg_temp.reservar_pronto(current_setting('pruebas.fisio'), 'Primera visita y valoración'))::text, false);
+select pg_temp.comprobar(
+  (select concepto = 'total' and importe_centimos = 4500 from public.pagos where id = current_setting('pruebas.pago2')::bigint),
+  'un servicio con pago completo cobra el precio entero');
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+select pg_temp.comprobar(public.soltar_reserva_sin_pagar(current_setting('pruebas.pago2')::bigint) = 'no_existe', 'nadie suelta la reserva pendiente de otra persona');
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select pg_temp.comprobar(public.soltar_reserva_sin_pagar(current_setting('pruebas.pago2')::bigint) = 'ok', 'quien no paga suelta su reserva pendiente');
+select pg_temp.comprobar(not exists (select 1 from public.pagos where id = current_setting('pruebas.pago2')::bigint), 'la reserva sin pagar desaparece');
+
+-- Si nadie paga a tiempo, la reserva caduca; un pago que llegue tarde no la revive.
+select set_config('pruebas.pago3', pg_temp.pago(pg_temp.reservar_pronto(current_setting('pruebas.lua'), 'Mechas balayage'))::text, false);
+select pg_temp.servidor();
+select public.vincular_sesion_pago(current_setting('pruebas.pago3')::bigint, 'cs_test_3', 'https://checkout.stripe.com/3');
+reset role;
+update public.reservas set pago_pendiente_hasta = now() - interval '1 minute'
+ where id = (select reserva_id from public.pagos where id = current_setting('pruebas.pago3')::bigint);
+select pg_temp.comprobar(public.caducar_reservas_sin_pagar() >= 1, 'las reservas sin pagar caducan');
+select pg_temp.servidor();
+select pg_temp.comprobar(public.confirmar_pago(current_setting('pruebas.pago3')::bigint, 'cs_test_3', 'pi_test_3', 2000) = 'no_existe', 'un pago que llega tarde no revive la reserva (hay que devolverlo)');
+
+-- Caduca la sesión de Stripe: se suelta el hueco.
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select set_config('pruebas.pago4', pg_temp.pago(pg_temp.reservar_pronto(current_setting('pruebas.lua'), 'Mechas balayage'))::text, false);
+select pg_temp.servidor();
+select public.vincular_sesion_pago(current_setting('pruebas.pago4')::bigint, 'cs_test_4', 'https://checkout.stripe.com/4');
+select pg_temp.comprobar(public.caducar_pago('cs_test_4') = 'ok', 'cuando caduca la sesión de Stripe se suelta el hueco');
+select pg_temp.comprobar(not exists (select 1 from public.pagos where id = current_setting('pruebas.pago4')::bigint), 'el pago caducado desaparece con su reserva');
+
+-- Cancelar mientras se paga: si el pago llega después, se devuelve.
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select set_config('pruebas.pago5', pg_temp.pago(pg_temp.reservar_pronto(current_setting('pruebas.lua'), 'Mechas balayage'))::text, false);
+select pg_temp.comprobar(public.cancelar_reserva((select reserva_id from public.pagos where id = current_setting('pruebas.pago5')::bigint)) = 'ok', 'se puede cancelar una reserva pendiente de pago');
+select pg_temp.servidor();
+select public.vincular_sesion_pago(current_setting('pruebas.pago5')::bigint, 'cs_test_5', 'https://checkout.stripe.com/5');
+select pg_temp.comprobar(public.confirmar_pago(current_setting('pruebas.pago5')::bigint, 'cs_test_5', 'pi_test_5', 2000) = 'devolver', 'un pago de una reserva ya cancelada queda para devolver');
+select pg_temp.comprobar(public.confirmar_pago(current_setting('pruebas.pago5')::bigint, 'cs_test_5', 'pi_test_5', 2000) = 'devolver', 'si Stripe repite el aviso, se vuelve a pedir la devolución pendiente');
+select public.marcar_devuelto('pi_test_5');
+select pg_temp.comprobar(public.confirmar_pago(current_setting('pruebas.pago5')::bigint, 'cs_test_5', 'pi_test_5', 2000) = 'devuelto', 'un pago ya devuelto no se vuelve a confirmar');
+reset role;
+select pg_temp.comprobar(public.caducar_reservas_sin_pagar() >= 0, 'la limpieza de reservas sin pagar funciona sin pagos pendientes caducados');
+
+-- Cancelar tarde (menos de 24 h): el cliente pierde la señal; si cancela el negocio, se devuelve.
+create function pg_temp.pagada_esta_noche(p_sesion text) returns bigint language plpgsql as $$
+declare v_pago bigint;
+begin
+  perform pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+  v_pago := pg_temp.pago(pg_temp.reservar_pronto(current_setting('pruebas.lua'), 'Mechas balayage'));
+  perform pg_temp.servidor();
+  perform public.vincular_sesion_pago(v_pago, p_sesion, 'https://checkout.stripe.com/n');
+  perform public.confirmar_pago(v_pago, p_sesion, 'pi_' || p_sesion, 2000);
+  execute 'reset role';
+  update public.reservas set empieza = pg_temp.esta_noche(), termina = pg_temp.esta_noche() + interval '150 minutes'
+   where id = (select reserva_id from public.pagos where id = v_pago);
+  return v_pago;
+end $$;
+select set_config('pruebas.pago6', pg_temp.pagada_esta_noche('cs_test_6')::text, false);
+select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
+select pg_temp.comprobar(public.cancelar_reserva((select reserva_id from public.pagos where id = current_setting('pruebas.pago6')::bigint)) = 'sin_devolucion', 'cancelar fuera de plazo no devuelve la señal');
+select pg_temp.comprobar((select estado = 'pagado' from public.pagos where id = current_setting('pruebas.pago6')::bigint), 'la señal se queda cobrada');
+select set_config('pruebas.pago7', pg_temp.pagada_esta_noche('cs_test_7')::text, false);
+select pg_temp.como('de000000-0000-4000-8000-000000000001');
+select pg_temp.comprobar((select count(*) = 1 from public.pagos where id = current_setting('pruebas.pago7')::bigint), 'el dueño ve los pagos de su negocio');
+select pg_temp.comprobar(public.cancelar_reserva((select reserva_id from public.pagos where id = current_setting('pruebas.pago7')::bigint)) = 'devolver:' || current_setting('pruebas.pago7'), 'si cancela el negocio, se devuelve siempre');
+
 reset role;
 \warn 'Todas las pruebas de la base de datos han pasado.'

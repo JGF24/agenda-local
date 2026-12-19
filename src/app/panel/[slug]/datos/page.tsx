@@ -38,6 +38,18 @@ export default async function Datos({ params, searchParams }: PageProps<"/panel/
           <CampoPanel etiqueta="Dirección" name="direccion" prefijo={p} maxLength={160} defaultValue={datos.direccion} className="sm:col-span-2" />
           <CampoPanel etiqueta="Teléfono" name="telefono" prefijo={p} type="tel" maxLength={20} defaultValue={datos.telefono} />
           <CampoPanel etiqueta="Email de contacto" name="email" prefijo={p} type="email" maxLength={120} defaultValue={datos.email} />
+          <CampoPanel
+            etiqueta="Horas para cancelar con devolución"
+            name="horas_cancelacion"
+            prefijo={p}
+            type="number"
+            min={0}
+            max={168}
+            defaultValue={datos.horas_cancelacion}
+          />
+          <p className="self-end pb-2 text-xs text-suave">
+            Si un cliente pagó al reservar y cancela con al menos estas horas de antelación, se le devuelve el pago. Si cancelas tú, se devuelve siempre.
+          </p>
           <div className="sm:col-span-2">
             <CasillaPanel etiqueta="Web publicada (cualquiera puede verla y reservar)" name="publicado" prefijo={p} defaultChecked={datos.publicado} />
             <p className="mt-1 text-xs text-suave">

@@ -110,6 +110,7 @@ const OK: Record<string, string> = {
   borrado: "Borrado.",
   anadido: "Añadido al equipo. Ya puede entrar en el panel de este negocio.",
   quitado: "Ya no tiene acceso al panel de este negocio.",
+  devuelto: "Devolución hecha. El cliente la verá en su tarjeta en unos días.",
 };
 
 const ERROR: Record<string, string> = {
@@ -121,6 +122,7 @@ const ERROR: Record<string, string> = {
   sin_cuenta: "No hay nadie registrado con ese email. Pídele que se cree una cuenta y vuelve a probar.",
   ya_es: "Esa persona ya es de tu equipo.",
   tu_mismo: "Ese es tu propio email.",
+  devolucion: "Stripe no ha podido hacer la devolución. Prueba otra vez más tarde.",
   fallo: "No se ha podido guardar. Inténtalo de nuevo.",
 };
 
@@ -143,6 +145,9 @@ const NOMBRE_CAMPO: Record<string, string> = {
   telefono: "Teléfono",
   ciudad: "Ciudad",
   direccion: "Dirección",
+  cobro: "Cobro",
+  senal: "Señal",
+  horas_cancelacion: "Horas para cancelar con devolución",
 };
 
 /** Resultado de la última acción, que llega en la dirección (?ok=... o ?error=...&campo=...). */
@@ -171,13 +176,14 @@ export function AvisoSoloLectura() {
   );
 }
 
-export type PestanaNegocio = "resumen" | "agenda" | "clientes" | "estadisticas" | "servicios" | "horario" | "equipo" | "datos";
+export type PestanaNegocio = "resumen" | "agenda" | "clientes" | "estadisticas" | "cobros" | "servicios" | "horario" | "equipo" | "datos";
 
 const PESTANAS: { clave: PestanaNegocio; texto: string; ruta: string; soloDuenio: boolean }[] = [
   { clave: "resumen", texto: "Resumen", ruta: "", soloDuenio: false },
   { clave: "agenda", texto: "Agenda", ruta: "/agenda", soloDuenio: false },
   { clave: "clientes", texto: "Clientes", ruta: "/clientes", soloDuenio: false },
   { clave: "estadisticas", texto: "Estadísticas", ruta: "/estadisticas", soloDuenio: true },
+  { clave: "cobros", texto: "Cobros", ruta: "/cobros", soloDuenio: true },
   { clave: "servicios", texto: "Servicios", ruta: "/servicios", soloDuenio: true },
   { clave: "horario", texto: "Horario", ruta: "/horario", soloDuenio: true },
   { clave: "equipo", texto: "Equipo", ruta: "/equipo", soloDuenio: true },

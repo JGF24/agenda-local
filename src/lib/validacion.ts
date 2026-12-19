@@ -100,8 +100,21 @@ export const esquemaServicio = z
     aforo: z.coerce.number().int("Un número entero").min(1, "Mínimo 1").max(100, "Máximo 100"),
     reservable: casilla,
     activo: casilla,
+    cobro: z.enum(["local", "senal", "total"], "Elige cómo se cobra"),
+    senal: numeroOpcional(z.number().min(0.5, "La señal mínima es de 0,50 €").max(999999, "Señal demasiado alta")),
   })
-  .transform((s) => ({ ...s, aforo: s.tipo === "cita" ? 1 : s.aforo }));
+  .refine((s) => s.cobro !== "senal" || s.senal !== null, { path: ["senal"], message: "Escribe la señal" })
+  .refine((s) => s.cobro !== "senal" || s.senal === null || s.precio === null || s.senal <= s.precio, {
+    path: ["senal"],
+    message: "La señal no puede ser mayor que el precio",
+  })
+  .refine((s) => s.cobro !== "total" || (s.precio !== null && s.precio >= 0.5), { path: ["precio"], message: "Para cobrar al reservar pon el precio" })
+  .transform(({ senal, ...s }) => ({
+    ...s,
+    aforo: s.tipo === "cita" ? 1 : s.aforo,
+    // Los importes de Stripe van en céntimos enteros.
+    senal_centimos: s.cobro === "senal" && senal !== null ? Math.round(senal * 100) : null,
+  }));
 
 export const esquemaTramo = z
   .object({ dia_semana: diaDeLaSemana, abre: horaDelDia, cierra: horaDelDia })
@@ -138,6 +151,7 @@ export const esquemaDatosNegocio = z.object({
   telefono,
   email: z.union([z.literal(""), email]),
   publicado: casilla,
+  horas_cancelacion: z.coerce.number().int("Horas enteras").min(0, "Mínimo 0").max(168, "Máximo 168 horas (una semana)"),
 });
 
 /** Un id suelto que llega en un formulario (para borrar o desactivar algo). */
