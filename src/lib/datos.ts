@@ -16,13 +16,11 @@ const CAMPOS_NEGOCIO =
   "id, slug, nombre, sector, ciudad, direccion, telefono, email, descripcion, zona_horaria, horas_cancelacion, tema, contenido, publicado, demo";
 
 /** Negocios publicados, para el directorio de la portada. */
-export async function negociosPublicados(): Promise<NegocioResumen[]> {
+export async function negociosPublicados({ soloDemo = false }: { soloDemo?: boolean } = {}): Promise<NegocioResumen[]> {
   if (!supabaseConfigurado()) return [];
-  const { data, error } = await clientePublico()
-    .from("negocios")
-    .select("id, slug, nombre, sector, ciudad, descripcion, tema")
-    .eq("publicado", true)
-    .order("nombre");
+  let consulta = clientePublico().from("negocios").select("id, slug, nombre, sector, ciudad, descripcion, tema").eq("publicado", true);
+  if (soloDemo) consulta = consulta.eq("demo", true);
+  const { data, error } = await consulta.order("nombre");
   if (error) throw new Error(`No se han podido leer los negocios: ${error.message}`);
   return (data ?? []) as NegocioResumen[];
 }
