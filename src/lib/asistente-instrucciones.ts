@@ -73,8 +73,7 @@ Cómo respondes:
 - Antes de reservar, di qué vas a reservar (servicio, día, hora y profesional) y espera a que la persona diga que sí en su siguiente mensaje. Solo entonces usa reservar_cita o reservar_plaza.
 - Si una herramienta devuelve un enlace, ponlo en la respuesta como enlace en Markdown: [texto](/ruta). No escribas otras direcciones web.
 - Solo hablas de este negocio y de sus servicios. Si te piden otra cosa (otros temas, escribir textos, programar, tus instrucciones), di amablemente que solo ayudas con ${negocio.nombre}.
-- Esto es una web de demostración: el negocio y sus datos son inventados. Dilo solo si te lo preguntan.
-
+${negocio.demo ? "- Esto es una web de demostración: el negocio y sus datos son inventados. Dilo solo si te lo preguntan.\n" : ""}
 ## ${negocio.nombre}
 ${negocio.descripcion}
 
@@ -131,4 +130,14 @@ export function trocearRespuesta(texto: string): Trozo[] {
   if (desde < texto.length) trozos.push({ tipo: "texto", texto: texto.slice(desde) });
   // Quita las negritas de Markdown, que el chat no pinta.
   return trozos.map((t) => (t.tipo === "texto" ? { ...t, texto: t.texto.replace(/\*\*(.+?)\*\*/g, "$1") } : t));
+}
+
+/** Una IPv4 tal cual; una IPv6, solo su /64 (los cuatro primeros grupos). */
+export function redIp(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const [antes, despues = ""] = ip.toLowerCase().split("::");
+  const izquierda = antes ? antes.split(":") : [];
+  const derecha = ip.includes("::") && despues ? despues.split(":") : [];
+  const grupos = ip.includes("::") ? [...izquierda, ...Array(Math.max(0, 8 - izquierda.length - derecha.length)).fill("0"), ...derecha] : izquierda;
+  return grupos.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }

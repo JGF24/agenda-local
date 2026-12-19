@@ -2,13 +2,13 @@ import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { preguntarAsistente } from "@/lib/asistente";
-import { LIMITES } from "@/lib/asistente-instrucciones";
+import { LIMITES, redIp } from "@/lib/asistente-instrucciones";
 import { obtenerUsuario } from "@/lib/auth";
 import { fichaNegocio } from "@/lib/datos";
 
 /**
  * POST /api/asistente  { slug, conversacion?, mensaje }
- * Devuelve { conversacion, respuesta, restantes } o { error }.
+ * Devuelve { conversacion, respuesta } o { error }.
  * El navegador se identifica con la cookie «al_visitante» (aleatoria) para los límites de uso.
  */
 
@@ -20,17 +20,24 @@ const esquema = z.object({
   mensaje: z.string().trim().min(1).max(LIMITES.caracteres),
 });
 
-/** Huella de la IP: sha-256 en hexadecimal, para no guardar la IP tal cual. */
+/**
+ * Huella de la IP para los límites, sin guardar la IP: HMAC-SHA-256 con un
+ * secreto del servidor. Las IPv6 se agrupan por su /64 (lo que suele tener una
+ * misma casa), para que cambiar de dirección dentro de ella no salte el límite.
+ */
 async function huella(ip: string): Promise<string> {
   if (!ip) return "";
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`agenda-local:${ip}`)));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const secreto = process.env.SUPABASE_SECRET_KEY ?? "";
+  const clave = await crypto.subtle.importKey("raw", new TextEncoder().encode(`asistente:${secreto}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const firma = new Uint8Array(await crypto.subtle.sign("HMAC", clave, new TextEncoder().encode(redIp(ip))));
+  return Array.from(firma, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export async function POST(request: NextRequest) {
   // Solo desde esta misma web.
   const origen = request.headers.get("origin");
-  if (origen && origen !== request.nextUrl.origin) return NextResponse.json({ error: "origen" }, { status: 403 });
+  if (!origen || origen !== request.nextUrl.origin) return NextResponse.json({ error: "origen" }, { status: 403 });
+  if (!request.headers.get("content-type")?.startsWith("application/json")) return NextResponse.json({ error: "datos" }, { status: 415 });
 
   const revisado = esquema.safeParse(await request.json().catch(() => null));
   if (!revisado.success) return NextResponse.json({ error: "datos" }, { status: 400 });
@@ -60,5 +67,5 @@ export async function POST(request: NextRequest) {
     const estado = { no_disponible: 503, limite_conversacion: 429, limite_diario: 429, ocupado: 409, fallo: 502 }[resultado.error];
     return NextResponse.json({ error: resultado.error }, { status: estado });
   }
-  return NextResponse.json({ conversacion: resultado.conversacion, respuesta: resultado.respuesta, restantes: resultado.restantes });
+  return NextResponse.json({ conversacion: resultado.conversacion, respuesta: resultado.respuesta });
 }

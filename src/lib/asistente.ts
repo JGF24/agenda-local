@@ -94,7 +94,25 @@ export const HERRAMIENTAS: Anthropic.Beta.Messages.BetaTool[] = [
   },
 ];
 
-type Contexto = { negocio: FichaNegocio; usuario: Perfil | null };
+/**
+ * Lo que una herramienta necesita saber del turno. «propuesta» es la reserva que
+ * el asistente propuso en el turno anterior: solo esa se puede hacer ahora, así
+ * que la persona ha tenido que contestar en medio. En cada turno se hace como
+ * mucho una reserva.
+ */
+export type Contexto = {
+  negocio: FichaNegocio;
+  usuario: Perfil | null;
+  propuesta?: string | null;
+  turno?: { nuevaPropuesta: string | null; reservas: string[] };
+};
+
+/** Clave de una reserva, para comparar la propuesta con lo que se pide reservar. */
+export function claveReserva(nombre: string, datos: Record<string, unknown>): string {
+  return nombre === "reservar_plaza"
+    ? JSON.stringify(["plaza", Number(datos.sesion_id)])
+    : JSON.stringify(["cita", Number(datos.servicio_id), new Date(String(datos.empieza ?? "")).getTime(), Number(datos.recurso_id)]);
+}
 
 const horaLocal = (instante: string, zona: string) =>
   new Intl.DateTimeFormat("es-ES", { timeZone: zona, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(
@@ -102,7 +120,9 @@ const horaLocal = (instante: string, zona: string) =>
   );
 
 /** Ejecuta una herramienta y devuelve lo que se le contesta a Claude (JSON). Lanza un Error si la petición no vale. */
-export async function ejecutarHerramienta(nombre: string, entrada: unknown, { negocio, usuario }: Contexto): Promise<unknown> {
+export async function ejecutarHerramienta(nombre: string, entrada: unknown, contexto: Contexto): Promise<unknown> {
+  const { negocio, usuario } = contexto;
+  const turno = contexto.turno ?? { nuevaPropuesta: null, reservas: [] };
   const datos = (entrada ?? {}) as Record<string, unknown>;
   const servicioDe = (id: unknown) => {
     const servicio = negocio.servicios.find((s) => s.id === id);
@@ -149,7 +169,11 @@ export async function ejecutarHerramienta(nombre: string, entrada: unknown, { ne
       if (!usuario) {
         return { hecho: false, motivo: "Tiene que entrar en su cuenta para reservar.", enlace: `/login?volver=${encodeURIComponent(`/n/${negocio.slug}`)}` };
       }
+      if (turno.reservas.length) throw new Error("Ya has hecho una reserva en este turno. Cuéntaselo a la persona antes de hacer otra.");
       const supabase = await crearClienteServidor();
+
+      // Primero se comprueba qué es y si se puede hacer desde aquí.
+      let resumen: string;
       if (nombre === "reservar_cita") {
         const servicio = servicioDe(datos.servicio_id);
         const empieza = String(datos.empieza ?? "");
@@ -159,23 +183,40 @@ export async function ejecutarHerramienta(nombre: string, entrada: unknown, { ne
           const dia = fechaEn(negocio.zona_horaria, new Date(empieza));
           return { hecho: false, motivo: "Este servicio se paga con tarjeta al reservar; se termina en la web.", enlace: `${paraReservar}?servicio=${servicio.id}&dia=${dia}` };
         }
-        const { data, error } = await supabase.rpc("reservar_cita", { p_servicio: servicio.id, p_empieza: empieza, p_recurso: Number(datos.recurso_id) });
-        const codigo = error ? "fallo" : String(data);
-        return codigo === "ok"
-          ? { hecho: true, cuando: horaLocal(empieza, negocio.zona_horaria), enlace: "/panel/reservas" }
-          : { hecho: false, motivo: mensajeReserva(codigo) };
+        resumen = `${servicio.nombre}, ${horaLocal(empieza, negocio.zona_horaria)}`;
+      } else {
+        const clase = (await sesionesConPlazas(negocio.id, 14)).find((s) => s.id === Number(datos.sesion_id));
+        if (!clase) throw new Error("Esa clase no existe o ya ha pasado. Usa un sesion_id de ver_clases.");
+        if (servicioDe(clase.servicio_id).cobro !== "local") {
+          return { hecho: false, motivo: "Esta clase se paga con tarjeta al reservar; se termina en la web.", enlace: `${paraReservar}?clases=1` };
+        }
+        resumen = `${clase.servicio}, ${horaLocal(clase.empieza, negocio.zona_horaria)}`;
       }
-      const sesion = Number(datos.sesion_id);
-      const clase = (await sesionesConPlazas(negocio.id, 14)).find((s) => s.id === sesion);
-      if (!clase) throw new Error("Esa clase no existe o ya ha pasado. Usa un sesion_id de ver_clases.");
-      if (servicioDe(clase.servicio_id).cobro !== "local") {
-        return { hecho: false, motivo: "Esta clase se paga con tarjeta al reservar; se termina en la web.", enlace: `${paraReservar}?clases=1` };
+
+      // Sin confirmar en el turno anterior, solo se apunta como propuesta.
+      const clave = claveReserva(nombre, datos);
+      if (contexto.propuesta !== clave) {
+        turno.nuevaPropuesta = clave;
+        return {
+          hecho: false,
+          falta_confirmar: true,
+          motivo: `Todavía no está reservado. Pregunta a la persona si confirma (${resumen}) y, si dice que sí en su próximo mensaje, vuelve a llamar a esta herramienta con los mismos datos.`,
+        };
       }
-      const { data, error } = await supabase.rpc("reservar_plaza", { p_sesion: sesion });
+
+      const { data, error } =
+        nombre === "reservar_cita"
+          ? await supabase.rpc("reservar_cita", { p_servicio: Number(datos.servicio_id), p_empieza: String(datos.empieza), p_recurso: Number(datos.recurso_id) })
+          : await supabase.rpc("reservar_plaza", { p_sesion: Number(datos.sesion_id) });
       const codigo = error ? "fallo" : String(data);
-      return codigo === "ok"
-        ? { hecho: true, clase: clase.servicio, cuando: horaLocal(clase.empieza, negocio.zona_horaria), enlace: "/panel/reservas" }
-        : { hecho: false, motivo: mensajeReserva(codigo) };
+      if (codigo.startsWith("pagar:")) {
+        // El negocio ha cambiado el cobro entre medias: se suelta el hueco y se manda a la web a pagar.
+        await supabase.rpc("soltar_reserva_sin_pagar", { p_pago: Number(codigo.slice("pagar:".length)) });
+        return { hecho: false, motivo: "Ahora se paga con tarjeta al reservar; se termina en la web.", enlace: paraReservar };
+      }
+      if (codigo !== "ok") return { hecho: false, motivo: mensajeReserva(codigo) };
+      turno.reservas.push(resumen);
+      return { hecho: true, reserva: resumen, enlace: "/panel/reservas" };
     }
 
     default:
@@ -188,10 +229,10 @@ export async function ejecutarHerramienta(nombre: string, entrada: unknown, { ne
 // ---------------------------------------------------------------------------
 
 export type ResultadoAsistente =
-  | { ok: true; conversacion: string; respuesta: string; restantes: number }
+  | { ok: true; conversacion: string; respuesta: string }
   | { ok: false; error: "no_disponible" | "limite_conversacion" | "limite_diario" | "ocupado" | "fallo" };
 
-type Fila = { id: string; mensajes: Mensaje[]; preguntas: number };
+type Apartado = { estado: string; conversacion: string | null; mensajes: Mensaje[] | null; propuesta: string | null };
 
 /** Texto de las respuestas de Claude en una lista de bloques. */
 export function textoDe(bloques: Bloque[]): string {
@@ -202,7 +243,28 @@ export function textoDe(bloques: Bloque[]): string {
     .trim();
 }
 
-/** Una pregunta de la persona: la manda a Claude, ejecuta sus herramientas y guarda la conversación. */
+/**
+ * Si otro modelo ha seguido la respuesta (bloque «fallback»), lo de antes del
+ * último salto no se ejecuta ni se reenvía salvo el texto: así lo pide la API
+ * (guía «refusals and fallback», continuing the conversation).
+ */
+export function limpiarFallback(bloques: Bloque[]): Bloque[] {
+  const ultimo = bloques.findLastIndex((b) => b.type === "fallback");
+  if (ultimo < 0) return bloques;
+  return bloques.filter((b, i) => i >= ultimo || b.type === "text" || b.type === "fallback");
+}
+
+/** Un turno se puede guardar tal cual si Claude terminó de hablar y no dejó herramientas a medias. */
+export function turnoCompleto(mensaje: Pick<Anthropic.Beta.Messages.BetaMessage, "stop_reason">, bloques: Bloque[]): boolean {
+  return (
+    (mensaje.stop_reason === "end_turn" || mensaje.stop_reason === "stop_sequence") &&
+    bloques.length > 0 &&
+    !bloques.some((b) => b.type === "tool_use") &&
+    textoDe(bloques).length > 0
+  );
+}
+
+/** Una pregunta de la persona: aparta el cupo, la manda a Claude, ejecuta sus herramientas y guarda la conversación. */
 export async function preguntarAsistente(opciones: {
   negocio: FichaNegocio;
   usuario: Perfil | null;
@@ -215,48 +277,39 @@ export async function preguntarAsistente(opciones: {
   if (!asistenteConfigurado()) return { ok: false, error: "no_disponible" };
   const db = crearClienteServicio();
 
-  // La conversación tiene que ser de este negocio y de este navegador; si no, se empieza otra.
-  let fila: Fila | null = null;
-  if (opciones.conversacion && /^[0-9a-f-]{36}$/.test(opciones.conversacion)) {
-    const { data } = await db
-      .from("conversaciones_asistente")
-      .select("id, mensajes, preguntas")
-      .eq("id", opciones.conversacion)
-      .eq("negocio_id", negocio.id)
-      .eq("visitante", visitante)
-      .maybeSingle();
-    fila = (data as Fila | null) ?? null;
-  }
-  if (fila && fila.preguntas >= LIMITES.porConversacion) return { ok: false, error: "limite_conversacion" };
-
-  const { data: uso, error: errorUso } = await db.rpc("uso_asistente", { p_visitante: visitante, p_ip: ip }).single<{ visitante: number; ip: number; total: number }>();
-  if (errorUso || !uso) {
-    console.error("No se ha podido leer el uso del asistente", errorUso);
+  // Cupo apartado en la base de datos antes de gastar nada (ver apartar_pregunta).
+  const { data: apartado, error: errorApartar } = await db
+    .rpc("apartar_pregunta", {
+      p_negocio: negocio.id,
+      p_conversacion: opciones.conversacion && /^[0-9a-f-]{36}$/.test(opciones.conversacion) ? opciones.conversacion : null,
+      p_visitante: visitante,
+      p_ip: ip,
+      p_usuario: usuario?.id ?? null,
+      p_por_conversacion: LIMITES.porConversacion,
+      p_por_visitante: LIMITES.porVisitante,
+      p_por_ip: LIMITES.porIp,
+      p_total: limiteDiario(),
+    })
+    .single<Apartado>();
+  if (errorApartar || !apartado) {
+    console.error("No se ha podido apartar la pregunta", errorApartar);
     return { ok: false, error: "fallo" };
   }
-  if (uso.visitante >= LIMITES.porVisitante || uso.ip >= LIMITES.porIp || uso.total >= limiteDiario()) return { ok: false, error: "limite_diario" };
-
-  if (!fila) {
-    const { data, error } = await db
-      .from("conversaciones_asistente")
-      .insert({ negocio_id: negocio.id, usuario_id: usuario?.id ?? null, visitante, ip })
-      .select("id, mensajes, preguntas")
-      .single();
-    if (error || !data) {
-      console.error("No se ha podido empezar la conversación", error);
-      return { ok: false, error: "fallo" };
-    }
-    fila = data as Fila;
+  if (apartado.estado !== "ok" || !apartado.conversacion) {
+    const error = apartado.estado === "ocupado" || apartado.estado === "limite_conversacion" ? apartado.estado : "limite_diario";
+    return { ok: false, error };
   }
+  const id = apartado.conversacion;
+  const anteriores: Mensaje[] = apartado.mensajes ?? [];
 
-  const anteriores = fila.mensajes.length;
-  const mensajes: Mensaje[] = [...fila.mensajes, { role: "user", content: texto }];
+  const mensajes: Mensaje[] = [...anteriores, { role: "user", content: texto }];
   const system: Anthropic.Beta.Messages.BetaTextBlockParam[] = [
     { type: "text", text: instruccionesAsistente(negocio), cache_control: { type: "ephemeral" } },
     { type: "text", text: contextoAhora(negocio.zona_horaria, Boolean(usuario)) },
   ];
+  const turno: NonNullable<Contexto["turno"]> = { nuevaPropuesta: null, reservas: [] };
 
-  let respuesta = "";
+  let completo = false;
   try {
     for (let vuelta = 0; vuelta < LIMITES.vueltas; vuelta++) {
       const mensaje = await claude().beta.messages.create({
@@ -272,55 +325,61 @@ export async function preguntarAsistente(opciones: {
         cache_control: { type: "ephemeral" },
         messages: mensajes,
       });
-      mensajes.push({ role: "assistant", content: mensaje.content });
+      const bloques = limpiarFallback(mensaje.content);
 
-      if (mensaje.stop_reason === "refusal") {
-        respuesta = "Con eso no puedo ayudarte. Si tienes alguna duda sobre el negocio o quieres reservar, dime.";
+      if (turnoCompleto(mensaje, bloques)) {
+        mensajes.push({ role: "assistant", content: bloques });
+        completo = true;
         break;
       }
-      if (mensaje.stop_reason !== "tool_use") {
-        respuesta = textoDe(mensaje.content);
-        break;
-      }
+      if (mensaje.stop_reason !== "tool_use") break; // rechazo, respuesta vacía o cortada: no se guarda
 
-      const llamadas = mensaje.content.filter((b): b is Anthropic.Beta.Messages.BetaToolUseBlock => b.type === "tool_use");
-      const resultados: ResultadoHerramienta[] = await Promise.all(
-        llamadas.map(async (llamada): Promise<ResultadoHerramienta> => {
-          try {
-            const salida = await ejecutarHerramienta(llamada.name, llamada.input, { negocio, usuario });
-            return { type: "tool_result", tool_use_id: llamada.id, content: JSON.stringify(salida) };
-          } catch (error) {
-            const motivo = error instanceof Error ? error.message : "No se ha podido hacer.";
-            return { type: "tool_result", tool_use_id: llamada.id, content: motivo, is_error: true };
-          }
-        }),
-      );
+      const llamadas = bloques.filter((b): b is Anthropic.Beta.Messages.BetaToolUseBlock => b.type === "tool_use");
+      if (!llamadas.length) break;
+      mensajes.push({ role: "assistant", content: bloques });
+      // Una detrás de otra: así nunca se hacen dos reservas a la vez.
+      const resultados: ResultadoHerramienta[] = [];
+      for (const llamada of llamadas) {
+        try {
+          const salida = await ejecutarHerramienta(llamada.name, llamada.input, { negocio, usuario, propuesta: apartado.propuesta, turno });
+          resultados.push({ type: "tool_result", tool_use_id: llamada.id, content: JSON.stringify(salida) });
+        } catch (error) {
+          const motivo = error instanceof Error ? error.message : "No se ha podido hacer.";
+          resultados.push({ type: "tool_result", tool_use_id: llamada.id, content: motivo, is_error: true });
+        }
+      }
       mensajes.push({ role: "user", content: resultados });
     }
   } catch (error) {
     console.error("Fallo al hablar con Claude", error);
-    return { ok: false, error: "fallo" };
   }
 
-  // Si se acabaron las vueltas a mitad de herramientas, el historial no puede
-  // terminar en resultados sin respuesta: se guarda solo hasta la pregunta.
-  const ultimo = mensajes[mensajes.length - 1];
-  const terminado = ultimo.role === "assistant";
-  if (!respuesta) respuesta = "Perdona, me he liado. ¿Me lo puedes preguntar de otra forma?";
-  const guardar = terminado ? mensajes : [...mensajes.slice(0, anteriores), { role: "user" as const, content: texto }, { role: "assistant" as const, content: respuesta }];
+  // Si el turno no terminó bien, se guarda solo la pregunta y una respuesta fija
+  // (el historial tiene que seguir siendo válido para la API). Si se llegó a
+  // reservar, la respuesta lo dice.
+  let respuesta: string;
+  let guardar: Mensaje[];
+  if (completo) {
+    respuesta = textoDe(mensajes[mensajes.length - 1].content as Bloque[]);
+    guardar = mensajes;
+  } else {
+    respuesta = turno.reservas.length
+      ? `Hecho: he reservado ${turno.reservas.join(" y ")}. La tienes en [Mis reservas](/panel/reservas).`
+      : "Perdona, no he podido responder a eso. ¿Me lo preguntas de otra forma?";
+    guardar = [...anteriores, { role: "user", content: texto }, { role: "assistant", content: respuesta }];
+  }
 
-  // Solo guarda si nadie ha escrito en esta conversación mientras tanto.
-  const { data: guardada, error } = await db
+  const { error } = await db
     .from("conversaciones_asistente")
-    .update({ mensajes: guardar, preguntas: fila.preguntas + 1, actualizada: new Date().toISOString(), usuario_id: usuario?.id ?? null })
-    .eq("id", fila.id)
-    .eq("preguntas", fila.preguntas)
-    .select("id");
-  if (error) {
-    console.error("No se ha podido guardar la conversación", error);
-    return { ok: false, error: "fallo" };
-  }
-  if (!guardada?.length) return { ok: false, error: "ocupado" };
+    .update({
+      mensajes: guardar,
+      en_curso_desde: null,
+      // Si en este turno se reservó, la propuesta ya no vale; si se propuso otra, queda esa.
+      propuesta: turno.reservas.length ? null : turno.nuevaPropuesta,
+      actualizada: new Date().toISOString(),
+    })
+    .eq("id", id);
+  if (error) console.error("No se ha podido guardar la conversación", error);
 
-  return { ok: true, conversacion: fila.id, respuesta, restantes: LIMITES.porConversacion - fila.preguntas - 1 };
+  return { ok: true, conversacion: id, respuesta };
 }

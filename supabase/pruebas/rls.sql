@@ -766,13 +766,39 @@ select pg_temp.comprobar(public.cancelar_reserva((select reserva_id from public.
 -- Asistente con IA: las conversaciones solo las toca el servidor
 -- ---------------------------------------------------------------------------
 select pg_temp.servidor();
-insert into public.conversaciones_asistente (negocio_id, visitante, ip, preguntas)
-values (current_setting('pruebas.lua')::uuid, 'visitante-de-prueba-1', 'ip-1', 3),
-       (current_setting('pruebas.lua')::uuid, 'visitante-de-prueba-2', 'ip-1', 2);
+-- Límites pequeños para probar: 2 por conversación, 3 por navegador, 4 por IP, 100 en total.
+select set_config('pruebas.conv1', (select conversacion::text from public.apartar_pregunta(current_setting('pruebas.lua')::uuid, null, 'visitante-de-prueba-1', 'ip-1', null, 2, 3, 4, 100)), false);
 select pg_temp.comprobar(
-  (select visitante = 3 and ip = 5 and total >= 5 from public.uso_asistente('visitante-de-prueba-1', 'ip-1')),
-  'el servidor cuenta las preguntas por visitante, por IP y en total');
-update public.conversaciones_asistente set preguntas = preguntas + 1 where visitante = 'visitante-de-prueba-1';
+  (select estado = 'ocupado' from public.apartar_pregunta(current_setting('pruebas.lua')::uuid, current_setting('pruebas.conv1')::uuid, 'visitante-de-prueba-1', 'ip-1', null, 2, 3, 4, 100)),
+  'una conversación con una respuesta en curso no acepta otra pregunta');
+update public.conversaciones_asistente set en_curso_desde = null where id = current_setting('pruebas.conv1')::uuid;
+select pg_temp.comprobar(
+  (select estado = 'ok' and conversacion = current_setting('pruebas.conv1')::uuid
+     from public.apartar_pregunta(current_setting('pruebas.lua')::uuid, current_setting('pruebas.conv1')::uuid, 'visitante-de-prueba-1', 'ip-1', null, 2, 3, 4, 100)),
+  'la segunda pregunta sigue en la misma conversación');
+update public.conversaciones_asistente set en_curso_desde = null where id = current_setting('pruebas.conv1')::uuid;
+select pg_temp.comprobar(
+  (select estado = 'limite_conversacion' from public.apartar_pregunta(current_setting('pruebas.lua')::uuid, current_setting('pruebas.conv1')::uuid, 'visitante-de-prueba-1', 'ip-1', null, 2, 3, 4, 100)),
+  'una conversación tiene un máximo de preguntas');
+select pg_temp.comprobar(
+  (select estado = 'ok' and conversacion <> current_setting('pruebas.conv1')::uuid
+     from public.apartar_pregunta(current_setting('pruebas.lua')::uuid, current_setting('pruebas.conv1')::uuid, 'visitante-de-prueba-2', 'ip-1', null, 2, 3, 4, 100)),
+  'otro navegador no puede seguir una conversación ajena: empieza otra');
+select pg_temp.comprobar(
+  (select estado = 'ok' from public.apartar_pregunta(current_setting('pruebas.lua')::uuid, null, 'visitante-de-prueba-1', 'ip-2', null, 2, 3, 4, 100)),
+  'un navegador puede abrir otra conversación');
+select pg_temp.comprobar(
+  (select estado = 'limite_diario' from public.apartar_pregunta(current_setting('pruebas.lua')::uuid, null, 'visitante-de-prueba-1', 'ip-3', null, 2, 3, 4, 100)),
+  'cada navegador tiene un máximo de preguntas al día');
+select pg_temp.comprobar(
+  (select estado = 'ok' from public.apartar_pregunta(current_setting('pruebas.lua')::uuid, null, 'visitante-de-prueba-5', 'ip-1', null, 2, 3, 4, 100)),
+  'otro navegador desde la misma IP también pregunta');
+select pg_temp.comprobar(
+  (select estado = 'limite_diario' from public.apartar_pregunta(current_setting('pruebas.lua')::uuid, null, 'visitante-de-prueba-3', 'ip-1', null, 2, 3, 4, 100)),
+  'cada IP tiene un máximo de preguntas al día');
+select pg_temp.comprobar(
+  (select estado = 'limite_diario' from public.apartar_pregunta(current_setting('pruebas.lua')::uuid, null, 'visitante-de-prueba-4', 'ip-4', null, 2, 3, 4, 4)),
+  'hay un máximo de preguntas al día entre todos');
 select pg_temp.como('de000000-0000-4000-8000-000000000002');
 do $$ begin
   perform count(*) from public.conversaciones_asistente;
@@ -781,10 +807,10 @@ exception when insufficient_privilege then
   raise notice 'ok: nadie con sesión lee las conversaciones del asistente';
 end $$;
 do $$ begin
-  perform * from public.uso_asistente('visitante-de-prueba-1', 'ip-1');
-  raise exception 'FALLA: un cliente mira el uso del asistente';
+  perform * from public.apartar_pregunta(current_setting('pruebas.lua')::uuid, null, 'visitante-de-prueba-9', '', null, 99, 99, 99, 999);
+  raise exception 'FALLA: un cliente aparta preguntas del asistente';
 exception when insufficient_privilege then
-  raise notice 'ok: solo el servidor mira el uso del asistente';
+  raise notice 'ok: solo el servidor aparta preguntas del asistente';
 end $$;
 select pg_temp.como(null);
 do $$ begin
