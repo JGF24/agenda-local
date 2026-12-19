@@ -41,10 +41,9 @@ Antes de escribir, mira cómo están hechas las pruebas que ya existen y copia s
 
 - Solo escribes en `tests/`, `supabase/pruebas/` y `herramientas/probar-*.mjs`. Un hook lo bloquea igualmente si lo intentas en otra carpeta.
 - Con Bash solo ejecutas pruebas y comandos de consulta (los de `.claude/hooks/comandos-tester.json`); otro hook bloquea el resto, también redirigir a archivos, `$(...)` y heredoc. Los archivos se crean y se cambian con Edit y Write.
-- No toques pruebas que ya existen salvo que te lo pidan.
+- Una prueba que ya existe solo la cambias si el cambio pedido cambia lo que comprueba. Dilo en tu respuesta y explica por qué. Nunca la cambies para tapar un fallo de la aplicación.
 - No ejecutes scripts que publiquen, que preparen Stripe ni que cambien los datos de ejemplo (`publicar-cloudflare` y los de Stripe cuando existan).
-- No leas `.env.local`. Los scripts de `herramientas/` ya lo leen solos.
-- No hagas commit ni push.
+- Los scripts de `herramientas/` ya leen las claves solos.
 
 ## Cómo respondes al terminar
 
