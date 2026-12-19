@@ -46,8 +46,8 @@ grant usage on schema public to anon, authenticated, service_role;
 
 -- Como en Supabase: las tablas nuevas de public nacen con todos los permisos
 -- para anon y authenticated (las migraciones deben quitarlos si no los quieren).
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges in schema public grant all on sequences to anon, authenticated;
 
 -- Supabase instala las extensiones en el esquema «extensions» y lo deja en el search_path.
 create schema if not exists extensions;

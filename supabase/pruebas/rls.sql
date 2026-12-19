@@ -648,6 +648,17 @@ select pg_temp.comprobar(not exists (select 1 from public.pagos where id = curre
 
 -- El servidor apunta la sesión de Stripe y confirma el pago cuando Stripe lo dice.
 select pg_temp.servidor();
+select pg_temp.comprobar(
+  (select p.importe_centimos = 2000 and r.id is not null and s.nombre = 'Mechas balayage' and n.slug = 'lua-estudio'
+     from public.pagos p join public.reservas r on r.id = p.reserva_id join public.servicios s on s.id = r.servicio_id join public.negocios n on n.id = r.negocio_id
+    where p.id = current_setting('pruebas.pago1')::bigint),
+  'el servidor lee el pago con su reserva, su servicio y su negocio para crear la sesión de Stripe');
+do $$ begin
+  update public.pagos set estado = 'pagado' where id = current_setting('pruebas.pago1')::bigint;
+  raise exception 'FALLA: el servidor ha cambiado un pago sin pasar por las funciones';
+exception when insufficient_privilege then
+  raise notice 'ok: el servidor solo cambia pagos con las funciones';
+end $$;
 select pg_temp.comprobar(public.vincular_sesion_pago(current_setting('pruebas.pago1')::bigint, 'cs_test_1', 'https://checkout.stripe.com/x') = 'ok', 'el servidor apunta la sesión de Stripe');
 select pg_temp.comprobar(public.vincular_sesion_pago(current_setting('pruebas.pago1')::bigint, 'cs_test_otra', 'https://checkout.stripe.com/y') = 'no_existe', 'un pago no se vincula a dos sesiones');
 select pg_temp.comprobar(public.confirmar_pago(current_setting('pruebas.pago1')::bigint, 'cs_test_otra', 'pi_test_1', 2000) = 'no_existe', 'no se confirma un pago con otra sesión');
