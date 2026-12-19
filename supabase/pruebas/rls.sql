@@ -497,6 +497,15 @@ select pg_temp.comprobar(public.rellenar_demo() > 100, 'la demo se rellena con c
 select pg_temp.comprobar(
   (select count(*) from public.reservas r where r.negocio_id = current_setting('pruebas.lua')::uuid and r.empieza < now() and r.estado = 'confirmada') > 50,
   'Lúa Estudio tiene un historial de citas pasadas');
+select pg_temp.comprobar(public.rellenar_pagos_demo() > 10, 'la demo tiene cobros inventados');
+select pg_temp.comprobar(
+  not exists (select 1 from public.pagos p join public.reservas r on r.id = p.reserva_id
+               where r.empieza >= now() or p.cliente_id = 'de000000-0000-4000-8000-000000000002'
+                  or p.estado not in ('pagado', 'devuelto') or p.stripe_pago is not null),
+  'los cobros inventados son solo de citas pasadas, sin Stripe ni del cliente de la demo');
+select pg_temp.comprobar(
+  exists (select 1 from public.pagos p join public.reservas r on r.id = p.reserva_id where r.estado = 'cancelada' and p.estado = 'devuelto'),
+  'las citas canceladas de la demo salen como devueltas');
 select pg_temp.comprobar(
   (select count(distinct r.sesion_id) from public.reservas r join public.sesiones s on s.id = r.sesion_id
     where s.negocio_id = 'a9e1c1a0-0000-4000-8000-000000000004' and s.empieza < now()) > 10,
@@ -565,6 +574,12 @@ do $$ begin
   raise exception 'FALLA: alguien con sesión ha reiniciado la demo';
 exception when insufficient_privilege then
   raise notice 'ok: la demo solo la reinicia el servidor';
+end $$;
+do $$ begin
+  perform public.rellenar_pagos_demo();
+  raise exception 'FALLA: alguien con sesión ha rellenado los cobros de la demo';
+exception when insufficient_privilege then
+  raise notice 'ok: los cobros de la demo solo los rellena el servidor';
 end $$;
 
 -- ---------------------------------------------------------------------------
