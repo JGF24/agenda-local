@@ -85,6 +85,7 @@ function Detalle({ reserva }: { reserva: MiReserva }) {
       <p className="font-semibold text-texto">
         {reserva.servicio?.nombre}
         {reserva.recurso ? <span className="font-normal text-suave"> con {reserva.recurso.nombre}</span> : null}
+        {reserva.puesto ? <span className="font-normal text-suave"> · {reserva.puesto.nombre}</span> : null}
       </p>
       <p className="text-sm">
         <span>{mayuscula(cuando)}</span>

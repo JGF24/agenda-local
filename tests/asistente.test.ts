@@ -145,7 +145,7 @@ describe("herramientas", () => {
   it("reserva lo confirmado, con la sesión de la persona, y solo una vez por turno", async () => {
     const turno = { nuevaPropuesta: null as string | null, reservas: [] as string[] };
     const salida = await ejecutarHerramienta("reservar_cita", cita, { ...confirmada, turno });
-    expect(rpc).toHaveBeenCalledWith("reservar_cita", { p_servicio: 1, p_empieza: "2030-01-07T09:30:00Z", p_recurso: 3 });
+    expect(rpc).toHaveBeenCalledWith("reservar_cita", { p_servicio: 1, p_empieza: "2030-01-07T09:30:00Z", p_recurso: 3, p_origen: "asistente" });
     expect(salida).toMatchObject({ hecho: true, enlace: "/panel/reservas" });
     await expect(ejecutarHerramienta("reservar_cita", cita, { ...confirmada, turno })).rejects.toThrow(/Ya has hecho una reserva/);
   });

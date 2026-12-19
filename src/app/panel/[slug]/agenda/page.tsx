@@ -66,6 +66,7 @@ export default async function Agenda({ params, searchParams }: PageProps<"/panel
                     <p className="font-semibold">
                       {items[0].servicio?.nombre}
                       {items[0].recurso ? <span className="font-normal text-suave"> · {items[0].recurso.nombre}</span> : null}
+                      {items[0].puesto ? <span className="font-normal text-suave"> · {items[0].puesto.nombre}</span> : null}
                     </p>
                     {items[0].sesion_id ? (
                       <p className="text-sm text-suave">

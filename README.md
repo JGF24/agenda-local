@@ -28,7 +28,7 @@ Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de
 | Reservas: citas con un profesional y plazas en clases, sin solapes ni pasarse del aforo | ✅ Hecho |
 | Panel del negocio: servicios, horario de apertura y de clases, equipo, acceso al panel y datos de la web, editables por el dueño | ✅ Hecho |
 | Panel del negocio: clientes (con visitas y próximas citas) y estadísticas por periodo | ✅ Hecho |
-| Reservar a la vez un profesional y un puesto (mecánico + elevador) | ⏳ |
+| Reservar a la vez un profesional y un puesto (mecánico + elevador) | ✅ Hecho |
 | Cobros con Stripe (modo prueba): pago o señal al reservar, devolución si se cancela a tiempo y pestaña de cobros | ✅ Hecho |
 | Asistente con IA (Claude) en la web de cada negocio: dudas, huecos libres y reservas | ✅ Hecho |
 | Asistente por WhatsApp (con un simulador) | ⏳ |

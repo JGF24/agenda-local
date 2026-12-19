@@ -42,7 +42,7 @@ export const HERRAMIENTAS: Anthropic.Beta.Messages.BetaTool[] = [
   {
     name: "buscar_huecos",
     description:
-      "Horas libres de un servicio de cita en un día concreto, con el profesional de cada hora. Úsala antes de proponer o reservar una hora.",
+      "Horas libres de un servicio de cita en un día concreto, con el profesional de cada hora (y, en un taller, el elevador que quedaría ocupado). Úsala antes de proponer o reservar una hora.",
     strict: true,
     input_schema: {
       type: "object",
@@ -143,7 +143,7 @@ export async function ejecutarHerramienta(nombre: string, entrada: unknown, cont
       return {
         servicio: servicio.nombre,
         dia,
-        huecos: huecos.slice(0, 40).map((h) => ({ cuando: horaLocal(h.empieza, negocio.zona_horaria), empieza: h.empieza, recurso_id: h.recurso_id, profesional: h.recurso })),
+        huecos: huecos.slice(0, 40).map((h) => ({ cuando: horaLocal(h.empieza, negocio.zona_horaria), empieza: h.empieza, recurso_id: h.recurso_id, profesional: h.recurso, ...(h.puesto ? { puesto: h.puesto } : {}) })),
         ...(huecos.length > 40 ? { aviso: `Hay ${huecos.length} huecos; solo se enseñan los 40 primeros.` } : {}),
         ...(huecos.length === 0 ? { aviso: "No hay huecos libres ese día." } : {}),
       };
@@ -206,7 +206,7 @@ export async function ejecutarHerramienta(nombre: string, entrada: unknown, cont
 
       const { data, error } =
         nombre === "reservar_cita"
-          ? await supabase.rpc("reservar_cita", { p_servicio: Number(datos.servicio_id), p_empieza: String(datos.empieza), p_recurso: Number(datos.recurso_id) })
+          ? await supabase.rpc("reservar_cita", { p_servicio: Number(datos.servicio_id), p_empieza: String(datos.empieza), p_recurso: Number(datos.recurso_id), p_origen: "asistente" })
           : await supabase.rpc("reservar_plaza", { p_sesion: Number(datos.sesion_id) });
       const codigo = error ? "fallo" : String(data);
       if (codigo.startsWith("pagar:")) {

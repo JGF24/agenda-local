@@ -130,6 +130,11 @@ async function ElegirHueco({ negocio, servicio, dia, con }: { negocio: FichaNego
           Cambiar de servicio
         </Link>
       </div>
+      {huecos.some((h) => h.puesto) ? (
+        <p className="-mt-4 text-sm text-[var(--n-suave)]">
+          Solo salen las horas con un profesional y un {huecos.find((h) => h.puesto)?.puesto?.replace(/\s*\d+$/, "").toLowerCase() || "puesto"} libres a la vez. Te lo asignamos al reservar.
+        </p>
+      ) : null}
 
       <Paso titulo="Día">
         <ul className="flex gap-2 overflow-x-auto pb-1">

@@ -33,7 +33,7 @@ export default async function Equipo({ params, searchParams }: PageProps<"/panel
       <section>
         <h2 className="mb-1 font-titulo text-xl font-bold">Profesionales y recursos</h2>
         <p className="mb-4 text-sm text-suave">
-          Las citas se reservan con un profesional. Si un servicio no tiene a nadie marcado, lo puede hacer cualquier profesional.
+          Las citas se reservan con un profesional. Si un servicio no tiene a nadie marcado, lo puede hacer cualquier profesional. Si tienes elevadores, cada cita ocupa además uno libre: el que marques en el servicio o, si no marcas ninguno, cualquiera.
         </p>
         {recursos.length ? (
           <ul className="space-y-3">
