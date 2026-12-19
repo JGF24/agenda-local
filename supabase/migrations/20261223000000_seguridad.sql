@@ -27,7 +27,9 @@ create index invitaciones_email on public.invitaciones (email);
 
 alter table public.invitaciones enable row level security;
 
--- El email de la cuenta con la que se ha entrado.
+-- El email de la cuenta con la que se ha entrado, solo si está confirmado.
+-- Se lee de auth.users y no de perfiles: perfiles guarda el email con el que se
+-- registró, aunque no lo confirmara o lo cambiara después.
 create function public.mi_email()
 returns text
 language sql
@@ -35,7 +37,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select lower(p.email) from public.perfiles p where p.id = (select auth.uid());
+  select lower(u.email) from auth.users u where u.id = (select auth.uid()) and u.email_confirmed_at is not null;
 $$;
 
 revoke all on function public.mi_email() from public, anon;
@@ -149,6 +151,10 @@ begin
   if tg_op = 'UPDATE' and (new.negocio_id is distinct from old.negocio_id or new.usuario_id is distinct from old.usuario_id) then
     raise exception 'No se puede mover a un miembro de negocio';
   end if;
+  -- Una clienta solo entra en el equipo aceptando una invitación.
+  if tg_op = 'UPDATE' and old.rol = 'cliente' and new.rol <> 'cliente' then
+    raise exception 'Para que un cliente entre en el equipo, invítale por su email';
+  end if;
   return coalesce(new, old);
 end;
 $$;
@@ -222,6 +228,9 @@ $$;
 
 revoke all on function public.fijar_cuentas_demo() from public, anon, authenticated;
 
+-- Ojo: también frena los cambios hechos desde el panel de Supabase. Para cambiar
+-- la clave de la demo: alter table auth.users disable trigger fijar_cuentas_demo,
+-- cambiarla y volver a activarlo.
 create trigger fijar_cuentas_demo
   before update on auth.users
   for each row execute function public.fijar_cuentas_demo();
@@ -232,8 +241,10 @@ create trigger fijar_cuentas_demo
 -- El dueño marca «Web publicada» como siempre. Si su negocio aún no está
 -- aprobado, se queda sin publicar y con la petición apuntada; al aprobarlo
 -- (desde Supabase: update negocios set aprobado = true, publicado = true ...)
--- ya puede publicar y despublicar cuando quiera. Ni aprobado ni pide_publicar
--- están entre las columnas que el dueño puede cambiar.
+-- ya puede publicar y despublicar cuando quiera. El dueño no puede cambiar
+-- aprobado; pide_publicar solo lo puede quitar (retirar la petición).
+-- La aprobación revisa la primera publicación; lo que cambie el dueño después
+-- (nombre, textos) no se vuelve a revisar.
 -- ---------------------------------------------------------------------------
 alter table public.negocios
   add column aprobado boolean not null default false,
@@ -248,17 +259,23 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  -- Sin usuario (panel de Supabase, tareas, clave de servicio): se permite todo.
-  if (select auth.uid()) is not null and new.publicado and not old.publicado and not new.aprobado then
-    new.publicado := false;
-    new.pide_publicar := true;
-  elsif new.publicado is distinct from old.publicado then
-    -- Se ha publicado (ya aprobado) o el dueño ha retirado la petición.
+  -- Sin usuario (panel de Supabase, tareas, clave de servicio) no se frena nada.
+  if (select auth.uid()) is not null then
+    if new.publicado and not old.publicado and not new.aprobado then
+      new.publicado := false;
+      new.pide_publicar := true;
+    elsif new.pide_publicar and not old.pide_publicar then
+      new.pide_publicar := false; -- la petición solo la apunta este trigger
+    end if;
+  end if;
+  if new.publicado then
     new.pide_publicar := false;
   end if;
   return new;
 end;
 $$;
+
+grant update (pide_publicar) on public.negocios to authenticated;
 
 revoke all on function public.publicar_con_aprobacion() from public, anon, authenticated;
 

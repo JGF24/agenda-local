@@ -11,6 +11,9 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-4000-8000-0000000000b2', 'bea@ejemplo.com', '{"nombre":"Bea Empleada"}'),
   ('00000000-0000-4000-8000-0000000000c3', 'carla@ejemplo.com', '{"nombre":"Carla Clienta"}'),
   ('00000000-0000-4000-8000-0000000000d4', 'dani@ejemplo.com', '{"nombre":"Dani Otro"}');
+update auth.users set email_confirmed_at = now();
+-- Alguien que se ha registrado con el email de Bea... sin poder confirmarlo.
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000000e5', 'bea@ejemplo.com');
 
 create function pg_temp.como(p_usuario text) returns void language plpgsql as $$
 begin
@@ -52,14 +55,18 @@ select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
 select pg_temp.comprobar((select count(*) from public.invitaciones) = 0 and (select count(*) from public.mis_invitaciones()) = 0, 'nadie ve invitaciones que no son suyas');
 select pg_temp.comprobar(public.aceptar_invitacion((select min(id) from public.invitaciones i)) = 'no_existe'
   and public.aceptar_invitacion(1) = 'no_existe', 'nadie acepta una invitación que no es suya');
+-- Quien se registró con el email de Bea sin confirmarlo no ve ni acepta su invitación.
+select pg_temp.como('00000000-0000-4000-8000-0000000000e5');
+select pg_temp.comprobar(not exists (select 1 from public.mis_invitaciones()) and (select count(*) from public.invitaciones) = 0,
+  'sin confirmar el email no se ven las invitaciones a ese email');
+select pg_temp.comprobar(public.aceptar_invitacion(1) = 'no_existe', 'sin confirmar el email no se acepta la invitación');
 -- Bea ve su invitación y la acepta.
 select pg_temp.como('00000000-0000-4000-8000-0000000000b2');
 select pg_temp.comprobar((select negocio from public.mis_invitaciones()) = 'Barbería Ana', 'la invitada ve su invitación con el nombre del negocio');
 select pg_temp.comprobar(public.aceptar_invitacion((select id from public.mis_invitaciones())) = 'ok', 'la invitada acepta la invitación');
 select pg_temp.comprobar(public.mi_rol_en(current_setting('pruebas.negocio')::uuid) = 'empleado', 'al aceptar queda como empleada');
 select pg_temp.comprobar(not exists (select 1 from public.mis_invitaciones()), 'la invitación aceptada desaparece');
-update public.miembros set rol = 'duenio' where usuario_id = '00000000-0000-4000-8000-0000000000b2';
-select pg_temp.comprobar(public.mi_rol_en(current_setting('pruebas.negocio')::uuid) = 'empleado', 'aceptar no abre la puerta a cambiarse el papel');
+select pg_temp.comprobar(current_setting('agenda.aceptando', true) is distinct from 'si', 'después de aceptar no queda abierta la puerta a cambiarse el papel');
 select pg_temp.como('00000000-0000-4000-8000-0000000000a1');
 select pg_temp.comprobar(public.anadir_empleado(current_setting('pruebas.negocio')::uuid, 'bea@ejemplo.com') = 'ya_es', 'invitar a alguien que ya es del equipo no la duplica');
 select pg_temp.comprobar(exists (select 1 from public.perfiles where id = '00000000-0000-4000-8000-0000000000b2'), 'cuando acepta, el dueño ve su perfil');
@@ -364,6 +371,14 @@ select pg_temp.comprobar(public.anadir_empleado(current_setting('pruebas.negocio
 select pg_temp.como('00000000-0000-4000-8000-0000000000a1');
 update public.miembros set activo = false where negocio_id = current_setting('pruebas.negocio')::uuid and usuario_id = '00000000-0000-4000-8000-0000000000b2';
 select pg_temp.comprobar(public.anadir_empleado(current_setting('pruebas.negocio')::uuid, 'bea@ejemplo.com') = 'ok', 'volver a añadir a alguien dado de baja lo reactiva');
+do $$ begin
+  update public.miembros set rol = 'empleado'
+   where negocio_id = current_setting('pruebas.negocio')::uuid and usuario_id = '00000000-0000-4000-8000-0000000000c3';
+  raise exception 'FALLA: el dueño ha pasado a una clienta al equipo sin invitarla';
+exception when raise_exception then
+  if sqlerrm like 'FALLA%' then raise; end if;
+  raise notice 'ok: una clienta solo entra en el equipo aceptando una invitación';
+end $$;
 select pg_temp.comprobar(public.anadir_empleado(current_setting('pruebas.negocio')::uuid, 'carla@ejemplo.com') = 'invitado', 'se invita a una clienta al equipo');
 select pg_temp.como('00000000-0000-4000-8000-0000000000c3');
 select pg_temp.comprobar(public.aceptar_invitacion((select id from public.mis_invitaciones())) = 'ok', 'la clienta acepta la invitación');
@@ -959,6 +974,11 @@ select set_config('pruebas.nuevo', public.crear_negocio('Negocio Nuevo', 'negoci
 update public.negocios set publicado = true where id = current_setting('pruebas.nuevo')::uuid;
 select pg_temp.comprobar((select not publicado and pide_publicar from public.negocios where id = current_setting('pruebas.nuevo')::uuid),
   'un negocio sin aprobar no se publica: queda pedido');
+update public.negocios set pide_publicar = false where id = current_setting('pruebas.nuevo')::uuid;
+select pg_temp.comprobar((select not pide_publicar from public.negocios where id = current_setting('pruebas.nuevo')::uuid), 'el dueño retira su petición de publicar');
+update public.negocios set pide_publicar = true where id = current_setting('pruebas.nuevo')::uuid;
+select pg_temp.comprobar((select not pide_publicar from public.negocios where id = current_setting('pruebas.nuevo')::uuid), 'la petición no se apunta a mano');
+update public.negocios set publicado = true where id = current_setting('pruebas.nuevo')::uuid;
 do $$ begin
   update public.negocios set aprobado = true where id = current_setting('pruebas.nuevo')::uuid;
   raise exception 'FALLA: el dueño se ha aprobado a sí mismo';

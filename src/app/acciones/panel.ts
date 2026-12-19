@@ -230,7 +230,9 @@ export async function guardarDatos(datos: FormData) {
     { ...campos(datos, ["nombre", "descripcion", "ciudad", "direccion", "telefono", "email", "horas_cancelacion"]), publicado: datos.get("publicado") },
     pagina,
   );
-  const { data, error } = await supabase.from("negocios").update(ficha).eq("id", negocio.id).select("pide_publicar").maybeSingle();
+  // Desmarcar la casilla también retira la petición de publicar, si la había.
+  const cambios = ficha.publicado ? ficha : { ...ficha, pide_publicar: false };
+  const { data, error } = await supabase.from("negocios").update(cambios).eq("id", negocio.id).select("pide_publicar").maybeSingle();
   // Si aún no está aprobado, la base de datos deja la web sin publicar y apunta la petición.
   terminar(pagina, error, ficha.publicado && data?.pide_publicar ? "pendiente" : "guardado");
 }
