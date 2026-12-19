@@ -998,5 +998,39 @@ select pg_temp.comprobar((select not publicado from public.negocios where id = c
 select pg_temp.comprobar((select count(*) from public.negocios where demo and aprobado) = (select count(*) from public.negocios where demo),
   'los negocios de la demo ya están aprobados');
 
+-- El tema y los textos se validan también en la base de datos.
+select pg_temp.como('00000000-0000-4000-8000-0000000000d4');
+update public.negocios set tema = '{"primario":"#123abc","fuenteTitulos":"serif"}' where id = current_setting('pruebas.nuevo')::uuid;
+select pg_temp.comprobar((select tema ->> 'primario' = '#123abc' from public.negocios where id = current_setting('pruebas.nuevo')::uuid), 'un tema con colores normales se guarda');
+do $$ begin
+  update public.negocios set tema = '{"primario":"red; background:url(https://otra.web/x)"}' where id = current_setting('pruebas.nuevo')::uuid;
+  raise exception 'FALLA: se ha guardado un color con url()';
+exception when check_violation then
+  raise notice 'ok: un color que no es un color no se guarda';
+end $$;
+do $$ begin
+  update public.negocios set tema = '{"otra":"#fff"}' where id = current_setting('pruebas.nuevo')::uuid;
+  raise exception 'FALLA: se ha guardado una clave de tema desconocida';
+exception when check_violation then
+  raise notice 'ok: el tema solo admite sus claves';
+end $$;
+update public.negocios set contenido = '{"google":{"perfil":"https://maps.app.goo.gl/abc123","placeId":"ChIJabcdefghij"}}' where id = current_setting('pruebas.nuevo')::uuid;
+select pg_temp.comprobar((select contenido #>> '{google,perfil}' = 'https://maps.app.goo.gl/abc123' from public.negocios where id = current_setting('pruebas.nuevo')::uuid), 'un perfil de Google válido se guarda');
+do $$ begin
+  update public.negocios set contenido = '{"google":{"perfil":"javascript:alert(1)"}}' where id = current_setting('pruebas.nuevo')::uuid;
+  raise exception 'FALLA: se ha guardado un perfil de Google que no es de Google';
+exception when check_violation then
+  raise notice 'ok: el perfil de Google tiene que ser de Google';
+end $$;
+do $$ begin
+  update public.negocios set contenido = jsonb_build_object('faq', jsonb_build_array(jsonb_build_object('pregunta', repeat('x', 70000), 'respuesta', 'y')))
+   where id = current_setting('pruebas.nuevo')::uuid;
+  raise exception 'FALLA: se ha guardado un contenido enorme';
+exception when check_violation then
+  raise notice 'ok: el contenido tiene un tamaño máximo';
+end $$;
+select pg_temp.comprobar((select count(*) from public.negocios where not public.tema_valido(tema) or not public.contenido_valido(contenido)) = 0,
+  'los negocios de la demo cumplen las reglas del tema y los textos');
+
 reset role;
 \warn 'Todas las pruebas de la base de datos han pasado.'

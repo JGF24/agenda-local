@@ -95,6 +95,16 @@ El mismo asistente puede contestar en el WhatsApp del negocio. Para probarlo sin
 - Para conectarlo a un número de verdad: una app de Meta con WhatsApp Cloud API, el webhook apuntando a `/api/whatsapp` y las variables `WHATSAPP_*` de `.env.example`. El webhook comprueba la firma de cada aviso (`X-Hub-Signature-256`), contesta enseguida y responde después. El número de quien escribe no se guarda, solo una huella.
 - Lo que falta para usarlo con clientes de verdad (no se ha probado con un número real): descartar avisos repetidos de Meta por su id, y pasar las respuestas a una cola (Cloudflare Queues), porque Cloudflare solo deja unos 30 segundos de trabajo después de contestar al aviso.
 
+### Captcha (opcional)
+
+Entrar, registrarse y la demo pueden llevar el captcha de Cloudflare Turnstile. Casi nadie lo ve: solo sale una casilla si Cloudflare tiene dudas. Se activa así, en este orden:
+
+1. En Cloudflare, *Turnstile → Add widget*, con el dominio de la web (y `localhost` para probar). Da una clave del sitio y una secreta.
+2. Pon la clave del sitio en `NEXT_PUBLIC_TURNSTILE_SITE_KEY` de `.env.local` y publica la web.
+3. En Supabase, *Authentication → Attack Protection → Enable Captcha protection*, elige Turnstile y pega la clave secreta.
+
+Si se hace al revés, nadie podrá entrar hasta publicar la web con la clave del sitio.
+
 ### Visibilidad en Google y en asistentes de IA
 
 - La web de cada negocio lleva datos estructurados de schema.org (`HairSalon`, `Physiotherapy`, `AutoRepair`, `ExerciseGym`…) con dirección, teléfono, horario, servicios con precio, botón de reservar (`ReserveAction`) y preguntas frecuentes, además de título, descripción y enlace canónico.

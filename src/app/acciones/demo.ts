@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { supabaseConfigurado } from "@/lib/supabase/config";
+import { tokenCaptcha } from "@/lib/captcha";
 
 /**
  * Entrar en la demostración sin registrarse. Las dos cuentas las comparte todo
@@ -21,7 +22,11 @@ export async function entrarEnLaDemo(datos: FormData) {
   if (!supabaseConfigurado()) redirect("/login?aviso=demo");
 
   const supabase = await crearClienteServidor();
-  const { error } = await supabase.auth.signInWithPassword({ email: CUENTAS[papel].email, password: CLAVE_DEMO });
+  const { error } = await supabase.auth.signInWithPassword({
+    email: CUENTAS[papel].email,
+    password: CLAVE_DEMO,
+    options: { captchaToken: tokenCaptcha(datos) },
+  });
   if (error) redirect("/login?aviso=demo");
   redirect(CUENTAS[papel].destino);
 }

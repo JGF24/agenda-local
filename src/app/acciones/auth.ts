@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { supabaseConfigurado } from "@/lib/supabase/config";
+import { tokenCaptcha } from "@/lib/captcha";
 import { rutaSegura } from "@/lib/formato";
 import type { EstadoFormulario } from "@/lib/tipos";
 import { erroresPorCampo, esquemaLogin, esquemaRegistro } from "@/lib/validacion";
@@ -11,6 +12,13 @@ import { erroresPorCampo, esquemaLogin, esquemaRegistro } from "@/lib/validacion
 const SIN_CONFIGURAR: EstadoFormulario = {
   mensaje: "Falta conectar la base de datos. Sigue los pasos del README para configurar Supabase.",
 };
+
+const MENSAJE_CAPTCHA = "No hemos podido comprobar que no eres un robot. Espera un momento y vuelve a intentarlo.";
+
+/** Supabase rechaza el intento porque falta el captcha o no es válido. */
+function esErrorCaptcha(error: { code?: string; message: string }): boolean {
+  return error.code === "captcha_failed" || /captcha/i.test(error.message);
+}
 
 export async function iniciarSesion(_previo: EstadoFormulario, datos: FormData): Promise<EstadoFormulario> {
   if (!supabaseConfigurado()) return SIN_CONFIGURAR;
@@ -25,9 +33,11 @@ export async function iniciarSesion(_previo: EstadoFormulario, datos: FormData):
   const { error } = await supabase.auth.signInWithPassword({
     email: revisado.data.email,
     password: revisado.data.clave,
+    options: { captchaToken: tokenCaptcha(datos) },
   });
 
   if (error) {
+    if (esErrorCaptcha(error)) return { mensaje: MENSAJE_CAPTCHA, valores: { email } };
     const sinConfirmar = error.code === "email_not_confirmed";
     return {
       mensaje: sinConfirmar
@@ -57,10 +67,12 @@ export async function registrarse(_previo: EstadoFormulario, datos: FormData): P
     options: {
       data: { nombre: revisado.data.nombre },
       emailRedirectTo: origen ? `${origen}/auth/confirmar` : undefined,
+      captchaToken: tokenCaptcha(datos),
     },
   });
 
   if (error) {
+    if (esErrorCaptcha(error)) return { mensaje: MENSAJE_CAPTCHA, valores };
     const mensaje =
       error.code === "weak_password"
         ? "Esa contraseña es demasiado fácil. Prueba con otra más larga."
