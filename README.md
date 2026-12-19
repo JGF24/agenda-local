@@ -30,7 +30,8 @@ Es la evolución de [Forja Gestión](https://github.com/JGF24/forja-gestion): de
 | Panel del negocio: clientes (con visitas y próximas citas) y estadísticas por periodo | ✅ Hecho |
 | Reservar a la vez un profesional y un puesto (mecánico + elevador) | ⏳ |
 | Cobros con Stripe (modo prueba): pago o señal al reservar, devolución si se cancela a tiempo y pestaña de cobros | ✅ Hecho |
-| Asistente con IA en la web de cada negocio (y WhatsApp con el simulador) | ⏳ Siguiente |
+| Asistente con IA (Claude) en la web de cada negocio: dudas, huecos libres y reservas | ✅ Hecho |
+| Asistente por WhatsApp (con un simulador) | ⏳ |
 | Demo pública sin registro (entrar como dueño o como cliente), con dos meses de reservas inventadas y reinicio cada noche | ✅ Hecho |
 
 ## Negocios de la demo
@@ -74,6 +75,15 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook   # imprime el STRI
 ```
 
 Sin la CLI también funciona: la vuelta de Checkout confirma el pago, y la limpieza de cada 5 minutos suelta lo que nadie pagó. En la web publicada hay que crear en Stripe (Developers → Webhooks) un endpoint a `https://<tu-web>/api/stripe/webhook` con los eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired` y `charge.refunded`, y poner su secreto en `STRIPE_WEBHOOK_SECRET_PRODUCCION`.
+
+### Asistente con IA
+
+En la web de cada negocio hay un botón **«Pregunta al asistente»**. Responde con los datos del negocio (servicios, precios, horario, equipo, preguntas frecuentes), busca huecos libres y clases con plaza y, si la persona ha entrado en su cuenta, reserva por ella después de que lo confirme. Lo que se paga al reservar lo manda a la página de reservas, para pagar con Stripe.
+
+- Usa la API de Claude (modelo `claude-opus-5-5`, cambiable con `ASISTENTE_MODELO`) desde el servidor. Las herramientas usan la sesión de quien escribe, así que la base de datos aplica las mismas reglas que en la web.
+- La conversación se guarda en `conversaciones_asistente` (solo la lee el servidor) y se borra a los 7 días. El navegador solo manda el texto nuevo.
+- Límites para la demo pública: 600 caracteres por mensaje, 20 preguntas por conversación, 30 al día por navegador, 60 por IP y 400 al día entre todos (`ASISTENTE_LIMITE_DIA`).
+- Sin `ANTHROPIC_API_KEY` y `SUPABASE_SECRET_KEY` en `.env.local`, el botón no aparece.
 
 ## Cómo está hecho
 

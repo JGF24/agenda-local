@@ -11,7 +11,7 @@ const MODULOS = [
   { titulo: "Reservas online", texto: "Citas con un profesional, plazas en clases o hueco en el taller, sin dobles reservas ni pasarse del aforo." },
   { titulo: "Cobros", texto: "Pago o señal al reservar con Stripe, y devolución automática si se cancela a tiempo." },
   { titulo: "Panel del negocio", texto: "Agenda del día, clientes, catálogo, horario, equipo y estadísticas, con permisos para cada persona." },
-  { titulo: "Asistente con IA", texto: "Responderá con la información del negocio y reservará por la web o por WhatsApp.", pronto: true },
+  { titulo: "Asistente con IA", texto: "Responde dudas con los datos del negocio, busca huecos libres y reserva desde el chat de su web." },
 ];
 
 export default function Portada() {
@@ -43,7 +43,7 @@ export default function Portada() {
           Tu negocio, <span className="text-marca">abierto también en internet</span>
         </h1>
         <p className="mt-5 max-w-xl text-lg text-suave">
-          Web, reservas, cobros y clientes en un solo sitio. Mira cómo funciona en cuatro negocios de ejemplo.
+          Web, reservas, cobros, clientes y un asistente con IA en un solo sitio. Mira cómo funciona en cuatro negocios de ejemplo.
         </p>
         <div className="mt-8">
           <BotonesDemo />

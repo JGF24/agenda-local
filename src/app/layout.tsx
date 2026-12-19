@@ -8,7 +8,7 @@ const titulos = Bricolage_Grotesque({ variable: "--font-titulo", subsets: ["lati
 export const metadata: Metadata = {
   title: { default: "Agenda Local · Reservas, cobros y web para tu negocio", template: "%s · Agenda Local" },
   description:
-    "Plataforma para negocios locales: web propia, reservas online, cobros con Stripe y clientes. Demostración con negocios ficticios.",
+    "Plataforma para negocios locales: web propia, reservas online, cobros con Stripe, clientes y un asistente con IA. Demostración con negocios ficticios.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

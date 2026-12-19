@@ -762,5 +762,37 @@ select pg_temp.como('de000000-0000-4000-8000-000000000001');
 select pg_temp.comprobar((select count(*) = 1 from public.pagos where id = current_setting('pruebas.pago7')::bigint), 'el dueño ve los pagos de su negocio');
 select pg_temp.comprobar(public.cancelar_reserva((select reserva_id from public.pagos where id = current_setting('pruebas.pago7')::bigint)) = 'devolver:' || current_setting('pruebas.pago7'), 'si cancela el negocio, se devuelve siempre');
 
+-- ---------------------------------------------------------------------------
+-- Asistente con IA: las conversaciones solo las toca el servidor
+-- ---------------------------------------------------------------------------
+select pg_temp.servidor();
+insert into public.conversaciones_asistente (negocio_id, visitante, ip, preguntas)
+values (current_setting('pruebas.lua')::uuid, 'visitante-de-prueba-1', 'ip-1', 3),
+       (current_setting('pruebas.lua')::uuid, 'visitante-de-prueba-2', 'ip-1', 2);
+select pg_temp.comprobar(
+  (select visitante = 3 and ip = 5 and total >= 5 from public.uso_asistente('visitante-de-prueba-1', 'ip-1')),
+  'el servidor cuenta las preguntas por visitante, por IP y en total');
+update public.conversaciones_asistente set preguntas = preguntas + 1 where visitante = 'visitante-de-prueba-1';
+select pg_temp.como('de000000-0000-4000-8000-000000000002');
+do $$ begin
+  perform count(*) from public.conversaciones_asistente;
+  raise exception 'FALLA: un cliente lee conversaciones del asistente';
+exception when insufficient_privilege then
+  raise notice 'ok: nadie con sesión lee las conversaciones del asistente';
+end $$;
+do $$ begin
+  perform * from public.uso_asistente('visitante-de-prueba-1', 'ip-1');
+  raise exception 'FALLA: un cliente mira el uso del asistente';
+exception when insufficient_privilege then
+  raise notice 'ok: solo el servidor mira el uso del asistente';
+end $$;
+select pg_temp.como(null);
+do $$ begin
+  insert into public.conversaciones_asistente (negocio_id, visitante) values (current_setting('pruebas.lua')::uuid, 'visitante-anonimo-01');
+  raise exception 'FALLA: alguien sin sesión crea conversaciones';
+exception when insufficient_privilege then
+  raise notice 'ok: nadie sin sesión crea conversaciones del asistente';
+end $$;
+
 reset role;
 \warn 'Todas las pruebas de la base de datos han pasado.'
