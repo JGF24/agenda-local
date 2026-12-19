@@ -68,7 +68,7 @@ export const HERRAMIENTAS: Anthropic.Beta.Messages.BetaTool[] = [
   {
     name: "reservar_cita",
     description:
-      "Reserva una cita para la persona que escribe. Solo después de que haya confirmado servicio, día, hora y profesional. Usa el «empieza» y el «recurso_id» exactos que devolvió buscar_huecos.",
+      "Reserva una cita para la persona que escribe. Llámala en cuanto elija una hora concreta, sin pedirle tú la confirmación antes: la primera vez la herramienta no reserva y te dice que confirmes; si en su siguiente mensaje dice que sí, vuelve a llamarla igual. Usa el «empieza» y el «recurso_id» exactos que devolvió buscar_huecos.",
     strict: true,
     input_schema: {
       type: "object",
@@ -83,7 +83,7 @@ export const HERRAMIENTAS: Anthropic.Beta.Messages.BetaTool[] = [
   },
   {
     name: "reservar_plaza",
-    description: "Reserva una plaza en una clase para la persona que escribe. Solo después de que la haya confirmado. Usa el «sesion_id» de ver_clases.",
+    description: "Reserva una plaza en una clase para la persona que escribe. Llámala en cuanto elija una clase, sin pedirle tú la confirmación antes: la primera vez la herramienta no reserva y te dice que confirmes; si en su siguiente mensaje dice que sí, vuelve a llamarla igual. Usa el «sesion_id» de ver_clases.",
     strict: true,
     input_schema: {
       type: "object",
